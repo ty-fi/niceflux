@@ -32,9 +32,9 @@ argues this is the core design failure:
 | What tapping a post does | **Read it in niceflux** (decision 005), rendered from Miniflux's stored content. Desktop has two panes (list left, post right); mobile opens the post full-screen. "Open original ↗" is always one click away. |
 | Where posts come from | **Read directly from Miniflux's Postgres tables** (read-only). niceflux keeps no copy of posts. |
 | Where tiers and rules live | **niceflux only** (`niceflux` schema). Miniflux categories and filters are untouched. |
-| Write-back to Miniflux | **Through the Miniflux API only**, never its tables: opening or dismissing a post marks it read, and, when you confirm, a feed can be paused (`disabled: true`) or unsubscribed. |
-| Read state | **Miniflux's `entries.status` is the source of truth for read/unread**, read directly from its tables. Reading a post anywhere (niceflux, Miniflux, ReactFlux) counts. Opening a post in niceflux marks it read through the API, so the two stay in step. |
-| Signals | **Open** (design step 1c), including whether Miniflux read state feeds scoring. Draft: explicit 👍/☹ plus behavior in the PWA (impressions, opens, away-time, later dwell/scroll). |
+| Write-back to Miniflux | **Through the Miniflux API only**, never its tables: reading a post for 10 s in the reader (or tapping Open original) or dismissing it marks it read, and, when you confirm, a feed can be paused (`disabled: true`) or unsubscribed. |
+| Read state | **Miniflux's `entries.status` is the source of truth for read/unread**, read directly from its tables. Reading a post anywhere (niceflux, Miniflux, ReactFlux) counts. A post open in niceflux's reader for 10 s, or opened with Open original, is marked read through the API, so the two stay in step. A quicker bounce leaves it unread (decision 006). |
+| Signals | **Plain counts** (decisions 006–010): posts read (in niceflux past a 10 s bounce guard, or one at a time anywhere in Miniflux), skips (dismisses and bulk reads), and 👍/☹ with their own trigger. No engagement score, impressions or scroll tracking. |
 | Algorithm autonomy | **Suggest, user approves.** Nothing moves without a tap. |
 | Access | **Reverse proxy + HTTPS**, with an optional app token login in niceflux. |
 | linkflux link ranking | **Optional "Talking about" tab**, via linkflux's read-only JSON API when `LINKFLUX_URL` is set. Hidden otherwise. |
@@ -49,13 +49,17 @@ argues this is the core design failure:
 
 Every feed sits in one layer:
 
-| Layer | What it does | Demotion suggested when |
-|---|---|---|
-| **Faves** | Favorite blogs. Their unread posts appear at the top of Home right away. A post leaves Faves after **7 days on screen unread**. | **3 posts in a row** leave Faves unread |
-| **Following** | One compact line per blog on Home. The default for new feeds. | **About a month** with no posts read from it |
-| **Background** | Off Home. Still appears in its category's weekly digest (as every non-Stream feed does). | Rarely: only when the blog **hasn't posted in 6 months** |
-| **Paused** | Paused in Miniflux through the API (`disabled: true`), so it stops fetching but keeps its posts. Hidden everywhere except Curate. | — |
-| **Stream** | Beside the chain, not in it: for frequent posters. Posts stream in time order on a page you visit on purpose, with no read state, and expire after a day or two. | — |
+| Layer | What it does | Demotion suggested when | Promotion suggested when (008) |
+|---|---|---|---|
+| **Faves** | Favorite blogs. Their unread posts appear at the top of Home right away. A post leaves Faves after **7 days on screen unread**. | **3 posts in a row** leave Faves unread | — |
+| **Following** | One compact line per blog on Home. The default for new feeds. | **About a month** with no posts read from it | To Faves: its **last 3 posts read in a row**, or **4 of its last 5** |
+| **Background** | Off Home. Still appears in its category's weekly digest (as every non-Stream feed does). | Rarely: only when the blog **hasn't posted in 6 months** | To Following: **2 of its posts read from digests within 30 days** |
+| **Paused** | Paused in Miniflux through the API (`disabled: true`), so it stops fetching but keeps its posts. Hidden everywhere except Curate. | — | Never suggested; resume by hand on Curate |
+| **Stream** | Beside the chain, not in it: for frequent posters. Posts stream in time order on a page you visit on purpose, with no read state, and expire after a day or two. | — | To Following: **under 1 post a day for 3 weeks** |
+
+**Ratings** have their own trigger (decision 009): when a feed's last 2 rated posts are both 👍,
+niceflux suggests moving it one step up; both ☹, one step down. This is independent of read counts.
+Miniflux's ★ star is not a rating.
 
 The demotion chain is **Faves → Following → Background → Paused → Unsubscribed**. Unsubscribing
 (`DELETE /v1/feeds/{id}`, which also deletes the feed's stored posts in Miniflux) is a separate
@@ -82,7 +86,7 @@ Home is a **list of blogs, not posts**, and nothing on it shows a number of unre
 4. **Digests:** one **weekly digest per Miniflux category**, covering every feed in that category
    except Stream feeds. The latest week is easy to reach from Home; older weeks are archived and can
    be opened.
-5. At most one suggestion card.
+5. One suggestion card at a time, showing that more are waiting.
 
 **Dismiss** marks posts read in Miniflux without opening them, and niceflux logs it as a dismiss
 so it can tell "skipped" from "read" (decision 002). You can dismiss one post, or a whole Faves
@@ -105,14 +109,15 @@ and an inline edit/delete control.
 
 The engine runs periodically, and after a rating, debounced. It writes **suggestions**, never
 changes. Each suggestion carries its evidence in plain words and offers **Accept / Not now (30 days)
-/ Never for this feed**. Suggestions appear as a quiet badge on the Curate tab, and at most one at a
-time as an inline card at the bottom of Home. They never pop up as modals.
+/ Never for this feed**. Suggestions appear as a quiet badge on the Curate tab, and one at a time as
+an inline card at the bottom of Home, which shows that more are waiting (decision 006). They never pop up as modals.
 
 Suggestion kinds (evidence and thresholds are decided in step 1c, rules in 1d):
 
 1. **Demote** one step down the chain in §3.1, using the triggers there. Example: "Pell's Almanac's
    last 3 posts left Faves unread. Move it to Following?"
-2. **Promote**. Example: "You read 6 of Bob's last 7 posts. Move Bob to Faves?" This favors rare
+2. **Promote** one step up, using the triggers in §3.1. Example: "You read each of Bob's last 3
+   posts. Move Bob to Faves?" This favors rare
    posters on purpose, so they stop getting buried.
 3. **Move to the Stream**, for feeds posting more than about 5 times a day. Example: "Small Engines
    posted 41 times this week. Move it to the Stream?"
@@ -127,30 +132,38 @@ Suggestion kinds (evidence and thresholds are decided in step 1c, rules in 1d):
 
 | Event | When | Notes |
 |---|---|---|
-| `impression` | A post row is ≥50% visible for ≥1 s (IntersectionObserver), once per post per day | The **denominator**. Without it, demoted feeds look worse simply because they're shown less. |
-| `open` | User taps a post | Also triggers a Miniflux mark-read when enabled |
-| `return` | PWA becomes visible again after an `open` (`visibilitychange`) | `value = away_ms`. Roughly: under 10 s is a bounce, over 45 s is a stay. |
+| `open` | User taps a post | Marks the post read in Miniflux once it has been open in the reader for `BOUNCE_MS`, or right away on Open original. A bounce leaves it unread. |
 | `rate` | 👍 / ☹ / clear | Stored on `post_state` and as an event |
 | `dismiss` | Dismissing a post, or a whole Front blog (one event per post shown) | Marks the post read in Miniflux. Kept separate from `open` so a skip never counts as a read. |
-| `dwell`, `scroll` | *(Phase 3)* reader | Time in the reader and max scroll % |
+| `read_time` | Leaving the reader | `value` = ms the post was open. At `BOUNCE_MS` the post counts as read. |
+| `open_original` | Tapping Open original | Counts as read right away and marks it read in Miniflux. |
 
 Events are batched in the client and sent with `navigator.sendBeacon` to `POST /api/events`.
 
-### 4.2 Per-feed engagement (rolling 90 days)
+### 4.2 Plain-count triggers
 
-```
-stays   = opens whose return away_ms ≥ STAY_MS (or dwell ≥ STAY_MS, Phase 3)
-score   = (stays + 0.5·(opens − stays) + 2·ups − 2·downs + α·μ) / (impressions + α)
-```
+> Decision 006. Which events count as "read", and the promotion triggers, are still being decided
+> in step 1c.
 
-- μ is the global mean of the same ratio across feeds, and α = 5 is a Bayesian prior, so small
-  feeds don't swing wildly.
-- **Minimum evidence** before any tier suggestion: ≥ 6 distinct posts with impressions.
-- **Thresholds with hysteresis.** Promote when score > tier_up_threshold for two consecutive
-  evaluations a day apart. Demote likewise below tier_down_threshold. Constants live in one place,
-  `suggest.py`, and are tuned once real data exists.
-- **Cooldowns.** No tier suggestion within 21 days of a manual tier change or a dismissal for that
+- Every suggestion fires from a **plain count you can say in one sentence** ("you read 6 of its
+  last 7 posts", "its last 3 posts left Faves unread"). There is no blended engagement score.
+- Each suggestion's "Why" shows the posts behind it, read or not, oldest to newest.
+- **Bounce guard:** a post open in niceflux's reader for under `BOUNCE_MS` (10 s) doesn't count as
+  read. Reads in ReactFlux or Miniflux can't be timed, so they count.
+- **Bulk reads are skips** (decision 007). Posts marked read in one action ("Mark all as read",
+  mark a feed or category read) share an identical `changed_at` in Miniflux. niceflux polls for new
+  reads every few minutes, groups them by `changed_at`, and treats groups of `BULK_READ_MIN` (3) or
+  more like a dismiss. It records each read in `niceflux.miniflux_read_log`, since starring a post later
+  overwrites `changed_at`.
+- **Cooldowns.** No layer suggestion within 21 days of a manual layer change or a "Not now" for that
   feed. "Never" is permanent until reset on Curate.
+- A bounced post **stays unread in Miniflux** too. niceflux marks a post read only once it has been
+  open in the reader for `BOUNCE_MS`, or when you tap Open original (reading elsewhere can't be
+  timed).
+- **Suggestion overload.** When more than `SUGGESTION_BACKLOG` (5) are waiting, Home's card becomes
+  a meta-prompt instead: "9 suggestions are waiting, 6 of them moves to Following. Review them as a
+  list on Curate?" Details are designed in step 6.
+- Constants live in one place, `suggest.py`.
 
 ### 4.3 Rule mining
 
@@ -174,8 +187,8 @@ filter with an easier problem.
    hidden posts and their reasons, rules, and stats ("you've opened 4 of the last 12").
 3. **Digest**: posts from Digest-tier feeds and digest rules since a chosen boundary (default:
    Monday), grouped by blog.
-4. **Curate**: every feed in one table (tier selector, folder, last posted, posts/30d, score,
-   impressions → opens), the suggestions inbox, and global rules.
+4. **Curate**: every feed in one table (tier selector, folder, last posted, posts/30d, recent
+   posts read), the suggestions inbox, and global rules.
 5. **Talking about** *(optional)*: linkflux's ranked links, fetched from `LINKFLUX_URL/api/links`.
    The tab is hidden when that setting is unset or linkflux is unreachable.
 
@@ -242,8 +255,7 @@ CREATE TABLE niceflux.post_state (
   dismissed_at  timestamptz,
   rating        smallint CHECK (rating IN (-1, 1)),
   rated_at      timestamptz,
-  dwell_ms      integer,                    -- Phase 3
-  scroll_pct    smallint,                   -- Phase 3
+  read_ms       integer,                    -- time open in the reader
   resume_pct    smallint                    -- Phase 3
 );
 
@@ -251,11 +263,20 @@ CREATE TABLE niceflux.events (
   id        bigserial PRIMARY KEY,
   entry_id  bigint NOT NULL,
   feed_id   bigint NOT NULL,
-  kind      text NOT NULL,                  -- impression|open|return|rate|dismiss|dwell|scroll
+  kind      text NOT NULL,                  -- open|read_time|open_original|rate|dismiss
   value     integer,
   at        timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX events_feed_at_idx ON niceflux.events (feed_id, at);
+
+-- Decision 007: reads seen in Miniflux, captured before changed_at is overwritten
+CREATE TABLE niceflux.miniflux_read_log (
+  entry_id    bigint PRIMARY KEY,
+  feed_id     bigint NOT NULL,
+  changed_at  timestamptz NOT NULL,           -- Miniflux entries.changed_at when first seen read
+  bulk        boolean NOT NULL                -- part of a group of >= BULK_READ_MIN
+);
+CREATE INDEX miniflux_read_log_feed_idx ON niceflux.miniflux_read_log (feed_id, changed_at);
 
 CREATE TABLE niceflux.rules (
   id          bigserial PRIMARY KEY,
@@ -303,8 +324,8 @@ entries Miniflux has deleted is pruned monthly.
 | `GET /api/blogs/{feed_id}?include_hidden=1` | All posts, each with `hidden_by` rule ids, plus stats and rules |
 | `PUT /api/blogs/{feed_id}/tier` | `{tier}`. Sets `tier_source=manual` and starts the cooldown |
 | `GET /api/digest?since=` | Digest posts grouped by blog |
-| `GET /api/curate` | All feeds with tier, folder, last post, volume, score, impressions and opens |
-| `POST /api/events` | Batched events (sendBeacon). An `open` marks the post read through the Miniflux API |
+| `GET /api/curate` | All feeds with tier, folder, last post, volume and recent posts read |
+| `POST /api/events` | Batched events (sendBeacon). A `read` (an `open` past `BOUNCE_MS`, or Open original) marks the post read through the Miniflux API |
 | `PUT /api/posts/{entry_id}/rating` | `{rating: 1 \| -1 \| 0}` |
 | `GET/POST/PUT/DELETE /api/rules[/{id}]` | Rule CRUD |
 | `GET /api/suggestions`, `POST /api/suggestions/{id}/{accept\|dismiss\|never}` | Inbox |
@@ -385,7 +406,9 @@ Each phase is shippable on its own.
 - Reader (decision 005): `GET /api/posts/{id}/content` with an allowlist clean-up, a sandboxed
   iframe, basic reader styles, two panes on desktop and full-screen on mobile, and a fallback for
   summary-only or cleared content.
-- Impression, open and return capture. Mark-read on open through the API.
+- Event capture (decision 010): open, time in the reader for the bounce guard, Open original,
+  dismiss and rating.
+  Mark-read through the API after `BOUNCE_MS` in the reader or on Open original.
 - Manifest, service worker, icons. Verify installability on Android Chrome and iOS Safari through
   the reverse proxy.
 - Tests: home ordering and the per-blog cap, tier filtering, digest grouping, auth gate, events
@@ -393,17 +416,16 @@ Each phase is shippable on its own.
 
 **Phase 2: Suggestions and rules**
 - `rules` and `suggestions`. Query-time rule evaluation with `hidden_by` reasons.
-- `suggest.py`: engagement score, tier suggestions with hysteresis and cooldowns, title/author/tag/
+- `suggest.py`: plain-count layer suggestions (decision 006) with cooldowns, title/author/tag/
   reading-time rule mining.
 - UI: suggestions inbox on Curate, an inline suggestion card on Home, a "show hidden" toggle on the
   blog page, and rule edit/delete.
-- Tests: table-driven fixtures for the scorer and rule miner, cooldown and "never" behavior, rules
+- Tests: table-driven fixtures for the triggers and rule miner, cooldown and "never" behavior, rules
   never deleting data.
 
 **Phase 3: Reader polish**
-- Footnote links (`#fn…`) open popovers instead of jumping. Dwell and scroll events, and resume position
+- Footnote links (`#fn…`) open popovers instead of jumping. Resume position
   through `post_state.resume_pct`.
-- Score update: dwell replaces away-time as the "stay" signal when available.
 
 **Phase 4: Polish (pick later)**
 - Offline rating queue. An optional engagement slider, from explicit-only to behavior-weighted (the
@@ -416,8 +438,8 @@ Each phase is shippable on its own.
 - Should seeing a Front post on screen count as "seen", or only opening or dismissing it?
 - Digest boundary: weekly on Monday, or "since you last opened Digest"?
 - Whether Shelf feeds should still produce suggestions (promote only?).
-- Score thresholds and `STAY_MS`. Placeholders until about 4 weeks of real events exist. Curate
-  should show raw numbers so tuning is easy.
+- Trigger counts and `BOUNCE_MS`. Starting values until real use shows otherwise. Curate should
+  show the raw counts so tuning is easy.
 - Should Miniflux feeds that are `disabled` or `hide_globally` be skipped, shown as-is, or start in
   Shelf?
 - Multi-device: state is server-side, so phone and desktop share it, but there's no conflict

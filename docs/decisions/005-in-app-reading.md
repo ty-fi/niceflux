@@ -25,8 +25,8 @@ Decided 2026-12-16. Pulled forward from step 5 (Opening posts). Replaces "Path C
 ## Later (polish)
 
 Footnote pop-ups, resume position, math and large tables, offline caching of read posts, keyboard
-navigation, having Miniflux fetch full content for summary-only feeds, and reading-time and
-scroll-depth events.
+navigation, having Miniflux fetch full content for summary-only feeds.
+(Time in the reader moved to Phase 1 for the bounce guard, 006; scroll depth was dropped, 010.)
 
 ## Infrastructure
 
