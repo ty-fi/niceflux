@@ -1,6 +1,7 @@
 # niceflux: design spec
 
-Status: **draft, agreed direction, not built yet** · 2026-12-16
+Status: **draft, agreed direction, not built yet** · 2026-12-16. Decisions are logged in
+`docs/decisions/`; the plan to a prototype is in `000-process-and-scope.md`.
 
 niceflux is a sidecar for [Miniflux](https://github.com/miniflux/v2). It's an installable web app
 (PWA) for browsing your feeds on desktop and mobile without unread counts or a firehose. Feeds sit in

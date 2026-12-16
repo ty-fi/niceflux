@@ -4,20 +4,35 @@ Decided 2026-12-16.
 
 ## Process
 
-We work through the design one decision at a time, in the order below. Each decision gets
-2–3 options shown as mockups (`docs/mockups/NN-topic/`), a choice, and an entry in this folder.
-`design.md` is updated after each decision is recorded.
+We work through the design one decision at a time. Each decision gets 2–3 options shown as
+mockups (`docs/mockups/NN-topic/`), a choice, and an entry in this folder. `design.md` is updated
+after each decision is recorded.
 
-1. Core model: tiers, and whether Home lists blogs or posts
-2. Post row
-3. Navigation, mobile and desktop
-4. Views: Blog page, Digest, Curate
-5. Opening posts
-6. Suggestions
-7. Rules
-8. Visual style (mockups stay grey until then)
-9. Behind the scenes: signals, scoring, Miniflux access, auth, deployment, **stack**
-10. Rewrite the spec and plan the build
+### Plan (revised 2026-12-16): design the essentials, then build a prototype
+
+The goal is a usable prototype soon, so the remaining steps are split in two.
+
+**Done**
+- 1 · Core model: layers, Home, read state, dismiss (001–004), and signals (006–010)
+- 5 · Opening posts: in-app reading (005)
+
+**Decide before building**, because they change how it works:
+1. **Step 2 · Post row.** How a post looks in lists, and how dismissing looks (swipe, button, menu).
+2. **Step 3 · Navigation.** Tabs on mobile, sidebar on desktop, and where Stream, Digests and
+   Curate live.
+3. **Step 9 · Behind the scenes.** Stack, auth, deployment beside Miniflux, plus the checks already
+   flagged: image loading (005), the running Miniflux version (004, 007), and ReactFlux's
+   mark-on-scroll (007).
+4. **Step 10 · Rewrite the spec and plan the build.**
+
+**Build roughly, then refine by using the prototype**
+- **Step 4 · Views.** Plain first versions of the blog page, Digest and Curate.
+- **Step 6 · Suggestions.** Cards and triggers are decided (006, 008, 009). Wording, the overload
+  meta-prompt and the new-feed Stream prompt get tuned against real suggestions.
+- **Step 8 · Visual style.** The prototype stays plain and grey.
+
+**After the prototype**
+- **Step 7 · Rules and saved searches** (see Parked).
 
 ## Fixed
 
