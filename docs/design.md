@@ -10,7 +10,7 @@ approve.
 
 ## 1. Problem
 
-Miniflux (and ReactFlux) present feeds the way most readers do: unread counts and a flat list of
+Miniflux (and Nextflux) present feeds the way most readers do: unread counts and a flat list of
 recent posts. Dynomight's [*Feed readers have colossal screaming design issues*](https://dynomight.net/feed-readers/)
 argues this is the core design failure:
 
@@ -34,7 +34,7 @@ argues this is the core design failure:
 | Where posts come from | **Read directly from Miniflux's Postgres tables** (read-only). niceflux keeps no copy of posts. |
 | Where tiers and rules live | **niceflux only** (`niceflux` schema). Miniflux categories and filters are untouched. |
 | Write-back to Miniflux | **Through the Miniflux API only**, never its tables: reading a post for 10 s in the reader (or tapping Open original) or dismissing it marks it read, and, when you confirm, a feed can be paused (`disabled: true`) or unsubscribed. |
-| Read state | **Miniflux's `entries.status` is the source of truth for read/unread**, read directly from its tables. Reading a post anywhere (niceflux, Miniflux, ReactFlux) counts. A post open in niceflux's reader for 10 s, or opened with Open original, is marked read through the API, so the two stay in step. A quicker bounce leaves it unread (decision 006). |
+| Read state | **Miniflux's `entries.status` is the source of truth for read/unread**, read directly from its tables. Reading a post anywhere (niceflux, Miniflux, Nextflux) counts. A post open in niceflux's reader for 10 s, or opened with Open original, is marked read through the API, so the two stay in step. A quicker bounce leaves it unread (decision 006). |
 | Signals | **Plain counts** (decisions 006–010): posts read (in niceflux past a 10 s bounce guard, or one at a time anywhere in Miniflux), skips (dismisses and bulk reads), and 👍/☹ with their own trigger. No engagement score, impressions or scroll tracking. |
 | Algorithm autonomy | **Suggest, user approves.** Nothing moves without a tap. |
 | Access | **Reverse proxy + HTTPS**, with an optional app token login in niceflux. |
@@ -70,7 +70,7 @@ action on Curate that asks you to confirm.
 appears in Faves. Like blogs, a saved search whose last 3 matches left Faves unread gets a "retire
 this search?" suggestion. Saved searches are designed with rules in step 1d.
 
-**Reading** means a post is read in Miniflux, wherever that happened (ReactFlux counts).
+**Reading** means a post is read in Miniflux, wherever that happened (Nextflux counts).
 Dismissing doesn't count as reading.
 
 ### 3.2 Home and the digests
@@ -150,7 +150,7 @@ Events are batched in the client and sent with `navigator.sendBeacon` to `POST /
   last 7 posts", "its last 3 posts left Faves unread"). There is no blended engagement score.
 - Each suggestion's "Why" shows the posts behind it, read or not, oldest to newest.
 - **Bounce guard:** a post open in niceflux's reader for under `BOUNCE_MS` (10 s) doesn't count as
-  read. Reads in ReactFlux or Miniflux can't be timed, so they count.
+  read. Reads in Nextflux or Miniflux can't be timed, so they count.
 - **Bulk reads are skips** (decision 007). Posts marked read in one action ("Mark all as read",
   mark a feed or category read) share an identical `changed_at` in Miniflux. niceflux polls for new
   reads every few minutes, groups them by `changed_at`, and treats groups of `BULK_READ_MIN` (3) or
@@ -194,7 +194,8 @@ filter with an easier problem.
    The tab is hidden when that setting is unset or linkflux is unreachable.
 
 Each post row has a title, relative date, `reading_time`, a 👍/☹ pair (tap targets ≥ 40 px) and an
-overflow menu with "Open in Miniflux" and "Open in ReactFlux" (configurable base URLs).
+overflow menu with "Open in Nextflux" (shown when `NEXTFLUX_URL` is set). There is no "Open in
+Miniflux": Nextflux is the everyday reader.
 
 ## 6. Architecture
 
@@ -348,7 +349,7 @@ entries Miniflux has deleted is pruned monthly.
   list at the same scroll position.
 - **Open original**: `<a target="_blank" rel="noopener">`. In an installed PWA on Android this opens
   a Custom Tab, and on iOS an in-app Safari sheet, so going back is one gesture. A setting picks the
-  target: original URL (default), Miniflux entry, or ReactFlux entry.
+  target: original URL (default) or the post in Nextflux.
 
 ### 6.5 Auth
 
@@ -372,6 +373,18 @@ entries Miniflux has deleted is pruned monthly.
   ```
 
 - The Miniflux API key is needed for `GET /v1/me` and mark-read.
+- The compose example sets the URLs niceflux needs, including Nextflux's:
+
+  ```yaml
+  niceflux:
+    image: ghcr.io/ty-fi/niceflux
+    environment:
+      DATABASE_URL: postgres://niceflux:change-me@db/miniflux
+      MINIFLUX_URL: http://miniflux:8080
+      MINIFLUX_API_KEY: ${MINIFLUX_API_KEY}
+      NEXTFLUX_URL: https://nextflux.example.com   # public URL, used for "Open in Nextflux" links
+      APP_TOKEN: ${NICEFLUX_TOKEN}
+  ```
 
 ### 6.7 Settings
 
@@ -382,7 +395,7 @@ entries Miniflux has deleted is pruned monthly.
 | `APP_TOKEN` | unset | Enables the login gate |
 | `FAVES_RECENT_POSTS` | `3` | How many of a Front blog's most recent posts are checked for unread ones |
 | `FADE_DAYS` | `14` | Main-list blogs whose latest post is older than this fade |
-| `MINIFLUX_PUBLIC_URL`, `REACTFLUX_URL` | unset | Enable the "Open in…" targets |
+| `NEXTFLUX_URL` | unset | Nextflux's public URL. Enables "Open in Nextflux" |
 | `LINKFLUX_URL` | unset | Enables the Talking about tab |
 
 ## 7. Implementation plan

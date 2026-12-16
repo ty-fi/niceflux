@@ -19,7 +19,7 @@ Decided 2026-12-16. Replaces the old tier model (Front / Regular / Digest / Shel
 - Expect the list to be long: the interface shows only part of it at a time.
 - **About a month without interacting** with a blog → suggest demoting it.
 
-**Interacting** means reading a post anywhere (Miniflux read state, so ReactFlux counts).
+**Interacting** means reading a post anywhere (Miniflux read state, so Nextflux counts).
 Dismissing does not count.
 
 **Digest**

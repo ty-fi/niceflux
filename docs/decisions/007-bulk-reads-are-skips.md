@@ -4,7 +4,7 @@ Decided 2026-12-16. Step 1c, question 2. Refines 004 ("reading anywhere counts")
 
 ## Decision
 
-- A post read **one at a time** anywhere (niceflux past the bounce guard, ReactFlux, Miniflux)
+- A post read **one at a time** anywhere (niceflux past the bounce guard, Nextflux, Miniflux)
   counts as read.
 - Posts marked read **in bulk** ("Mark all as read", mark a feed or category read, or any multi-post
   API call) count as **skips**, like a dismiss. They stay read in Miniflux; niceflux just doesn't
@@ -31,7 +31,7 @@ niceflux has to capture the grouping when it first sees the read.
 ## Caveats
 
 - Checked against Miniflux's current `main`. Verify against the running version in step 9.
-- If ReactFlux's "mark as read on scroll" sends several posts in one API call, those would count as
-  a bulk skip. Check ReactFlux's behavior in step 9; `BULK_READ_MIN` can be raised if needed.
+- If Nextflux's "mark as read on scroll" sends several posts in one API call, those would count as
+  a bulk skip. Check Nextflux's behavior in step 9; `BULK_READ_MIN` can be raised if needed.
 - If niceflux is down when a bulk read happens and the posts are starred before it comes back, that
   group is missed. Rare and harmless.

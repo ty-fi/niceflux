@@ -24,7 +24,7 @@ Decided 2026-12-16. Step 1c, question 1. Mockup: `docs/mockups/01c-signals-count
 
 ## Notes
 
-- niceflux can only time reads in its own reader. A post read in ReactFlux or Miniflux has no
+- niceflux can only time reads in its own reader. A post read in Nextflux or Miniflux has no
   timing, so it counts as read.
 
 ## Rejected

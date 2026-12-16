@@ -21,8 +21,8 @@ The goal is a usable prototype soon, so the remaining steps are split in two.
 2. **Step 3 · Navigation.** Tabs on mobile, sidebar on desktop, and where Stream, Digests and
    Curate live.
 3. **Step 9 · Behind the scenes.** Stack, auth, deployment beside Miniflux, plus the checks already
-   flagged: image loading (005), the running Miniflux version (004, 007), and ReactFlux's
-   mark-on-scroll (007).
+   flagged: image loading (005), the running Miniflux version (004, 007), Nextflux's
+   mark-on-scroll (007), and Nextflux's link format for a single post (for "Open in Nextflux").
 4. **Step 10 · Rewrite the spec and plan the build.**
 
 **Build roughly, then refine by using the prototype**
@@ -59,5 +59,8 @@ Raised mid-walkthrough, to pick up at the step named.
   rules, and whether a rule is suggested before a ☹☹ demotion when the posts share a pattern (009).
 
 ## Notes
+
+- The everyday reader is **Nextflux**, not ReactFlux (corrected 2026-12-16). Earlier records now
+  say Nextflux. niceflux links only to Nextflux, not to Miniflux's own UI.
 
 - Mockups use invented feed names, not real subscriptions.
