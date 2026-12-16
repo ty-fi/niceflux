@@ -16,11 +16,11 @@ The goal is a usable prototype soon, so the remaining steps are split in two.
 - 1 · Core model: layers, Home, read state, dismiss (001–004), and signals (006–010)
 - 5 · Opening posts: in-app reading (005)
 - 2 · Post row: hover on desktop, swipe on mobile (011)
+- 3 · Navigation: Home as the hub, no tab bar (012)
 
 **Decide before building**, because they change how it works:
 1. ~~**Step 2 · Post row.**~~ Done (011).
-2. **Step 3 · Navigation.** Tabs on mobile, sidebar on desktop, and where Stream, Digests and
-   Curate live.
+2. ~~**Step 3 · Navigation.**~~ Done (012).
 3. **Step 9 · Behind the scenes.** Stack, auth, deployment beside Miniflux, plus the checks already
    flagged: image loading (005), the running Miniflux version (004, 007), Nextflux's
    mark-on-scroll (007), and Nextflux's link format for a single post (for "Open in Nextflux").

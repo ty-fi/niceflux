@@ -38,7 +38,7 @@ argues this is the core design failure:
 | Signals | **Plain counts** (decisions 006–010): posts read (in niceflux past a 10 s bounce guard, or one at a time anywhere in Miniflux), skips (dismisses and bulk reads), and 👍/☹ with their own trigger. No engagement score, impressions or scroll tracking. |
 | Algorithm autonomy | **Suggest, user approves.** Nothing moves without a tap. |
 | Access | **Reverse proxy + HTTPS**, with an optional app token login in niceflux. |
-| linkflux link ranking | **Optional "Talking about" tab**, via linkflux's read-only JSON API when `LINKFLUX_URL` is set. Hidden otherwise. |
+| linkflux link ranking | **Optional "Talking about" page**, via linkflux's read-only JSON API when `LINKFLUX_URL` is set. Hidden otherwise. |
 | Stack | **Open** (decided in design step 9). Keep it simple, but linkflux's stack is no longer a constraint. |
 
 ## 3. Concepts
@@ -110,7 +110,7 @@ and an inline edit/delete control.
 
 The engine runs periodically, and after a rating, debounced. It writes **suggestions**, never
 changes. Each suggestion carries its evidence in plain words and offers **Accept / Not now (30 days)
-/ Never for this feed**. Suggestions appear as a quiet badge on the Curate tab, and one at a time as
+/ Never for this feed**. Suggestions appear as a quiet badge on the Curate link, and one at a time as
 an inline card at the bottom of Home, which shows that more are waiting (decision 006). They never pop up as modals.
 
 Suggestion kinds (evidence and thresholds are decided in step 1c, rules in 1d):
@@ -179,7 +179,12 @@ For each feed with ≥ 3 ☹ in 90 days:
 The engine is deliberately conservative and plain-statistical. In the post's words, this is a spam
 filter with an easier problem.
 
-## 5. Views (PWA tabs)
+## 5. Views
+
+There is no tab bar or sidebar (decision 012). Home is the hub: the Stream line and the Digests card
+open their pages, Curate (and Talking about, when set) is a link in Home's header, and a blog name
+opens its page. Every other page has a "‹ Home" link and its own hash route. On desktop, Stream, a
+Digest or a blog page replaces the list pane, and the post still opens on the right.
 
 1. **Home**: search box first (typing "dyn" instantly filters blogs by name prefix, client-side),
    then the Front section (Front blogs with unread posts, and those posts), then the compact main
@@ -191,7 +196,7 @@ filter with an easier problem.
 4. **Curate**: every feed in one table (tier selector, folder, last posted, posts/30d, recent
    posts read), the suggestions inbox, and global rules.
 5. **Talking about** *(optional)*: linkflux's ranked links, fetched from `LINKFLUX_URL/api/links`.
-   The tab is hidden when that setting is unset or linkflux is unreachable.
+   The link is hidden when that setting is unset or linkflux is unreachable.
 
 **Post rows** (decision 011) show the title and `reading_time`. A Faves blog heading shows the blog's
 latest-post age. 👍/☹ live in the reader, not on rows. On desktop, hovering (or focusing) a post
@@ -207,7 +212,7 @@ an Undo toast, and the write to Miniflux waits until it closes.
  niceflux ───────┤
  (FastAPI + PWA) ├──── Miniflux API ─────▶ GET /v1/me (user id), PUT /v1/entries {status: read}
                  ├──── read/write SQL ───▶ niceflux.* (feeds, post_state, events, rules, suggestions)
-                 └──── optional HTTP ────▶ linkflux /api/links   (Talking about tab)
+                 └──── optional HTTP ────▶ linkflux /api/links   (Talking about page)
 ```
 
 Background tasks in the service: feed sync (every 10 min and at startup) and the suggestion engine
@@ -399,7 +404,7 @@ entries Miniflux has deleted is pruned monthly.
 | `FAVES_RECENT_POSTS` | `3` | How many of a Front blog's most recent posts are checked for unread ones |
 | `FADE_DAYS` | `14` | Main-list blogs whose latest post is older than this fade |
 | `NEXTFLUX_URL` | unset | Nextflux's public URL. Enables "Open in Nextflux" |
-| `LINKFLUX_URL` | unset | Enables the Talking about tab |
+| `LINKFLUX_URL` | unset | Enables the Talking about page |
 
 ## 7. Implementation plan
 
@@ -466,6 +471,6 @@ Each phase is shippable on its own.
 
 - Replacing Miniflux for fetching, subscription management or full-text search.
 - Writing tiers or rules into Miniflux categories or filters, or writing to Miniflux's tables at all.
-- Any dependency on linkflux beyond the optional Talking about tab.
+- Any dependency on linkflux beyond the optional Talking about page.
 - Opaque ML ranking. Everything the engine proposes has a one-sentence, numeric explanation.
 - Multi-user support.
