@@ -21,9 +21,8 @@ The goal is a usable prototype soon, so the remaining steps are split in two.
 **Decide before building**, because they change how it works:
 1. ~~**Step 2 · Post row.**~~ Done (011).
 2. ~~**Step 3 · Navigation.**~~ Done (012).
-3. **Step 9 · Behind the scenes.** Stack, auth, deployment beside Miniflux, plus the checks already
-   flagged: image loading (005), the running Miniflux version (004, 007), Nextflux's
-   mark-on-scroll (007), and Nextflux's link format for a single post (for "Open in Nextflux").
+3. **Step 9 · Behind the scenes.** Stack, auth and deployment beside Miniflux. The flagged checks
+   are done (013).
 4. **Step 10 · Rewrite the spec and plan the build.**
 
 **Build roughly, then refine by using the prototype**

@@ -34,10 +34,8 @@ Nothing new: no storage (niceflux still keeps no copy of posts) and no new servi
 
 ## Still open
 
-- **Images** in stored content point at the original sites, so the browser loads them directly and
-  plain-`http` images are blocked on an HTTPS page. Check in step 9 whether Miniflux's media proxy
-  rewrites URLs in the stored content or only in its API and UI. If only there, decide between
-  fetching content through the API, a small image proxy in niceflux, or loading images directly.
+- ~~**Images**~~ Settled in 013: content comes from Miniflux's API, which routes `http` images
+  through its media proxy.
 - **Signals:** the reader can measure time spent reading, which is better evidence than time away
   from the tab. How that counts is decided in step 1c.
 

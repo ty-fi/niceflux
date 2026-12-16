@@ -30,8 +30,8 @@ niceflux has to capture the grouping when it first sees the read.
 
 ## Caveats
 
-- Checked against Miniflux's current `main`. Verify against the running version in step 9.
-- If Nextflux's "mark as read on scroll" sends several posts in one API call, those would count as
-  a bulk skip. Check Nextflux's behavior in step 9; `BULK_READ_MIN` can be raised if needed.
+- Confirmed against Miniflux 2.3.6 (013).
+- Nextflux's "mark as read on scroll" sends one call per post, so scrolled-past posts would count
+  as reads. It's off by default; leave it off (013).
 - If niceflux is down when a bulk read happens and the posts are starred before it comes back, that
   group is missed. Rare and harmless.

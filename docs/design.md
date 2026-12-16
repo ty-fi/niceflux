@@ -225,16 +225,17 @@ touches the `public` schema.
 
 - **Tables used (read-only):** `entries` (`id, user_id, feed_id, title, url, author, tags,
   reading_time, published_at, status, starred, content`), `feeds` (`id, user_id, category_id,
-  title, feed_url, site_url, disabled, hide_globally`), `categories` (`id, user_id, title`). Verify
-  these column names against the running Miniflux version before Phase 0 code is merged.
+  title, feed_url, site_url, disabled, hide_globally`), `categories` (`id, user_id, title`). Checked
+  against Miniflux 2.3.6 (decision 013).
 - **User scope:** every query filters by `user_id`, which comes from `GET /v1/me` with the API key
   at startup.
 - **Schema guard:** read Miniflux's `schema_version` at startup. If it's outside the range the
   tests cover, log a clear warning and keep running. If a query then fails on a missing column,
   surface "Miniflux schema changed" in `/healthz` and the UI instead of a stack trace.
-- **Rare posters:** when Miniflux cleans up, it marks old read entries `removed` instead of deleting
-  them, so titles, URLs and dates survive. "Last N posts per blog" includes `removed` entries. Their
-  content may be cleared, in which case the reader falls back to opening the original.
+- **A 180-day memory** (decision 013): Miniflux deletes old posts during cleanup. niceflux asks for
+  `CLEANUP_ARCHIVE_READ_DAYS=180` on Miniflux, so read and unread posts are both kept for 180 days.
+  Everything niceflux knows about a blog's posts covers that window. A blog with nothing left in it
+  shows on Home as "nothing in 6 months", faded, at the bottom of Following.
 - **Indexes:** "last N per feed" is a `LATERAL` join ordered by `published_at`, which needs only
   Miniflux's existing per-feed index at single-user scale. niceflux creates no indexes on Miniflux's
   tables.
@@ -340,7 +341,7 @@ entries Miniflux has deleted is pruned monthly.
 | `GET/POST/PUT/DELETE /api/rules[/{id}]` | Rule CRUD |
 | `GET /api/suggestions`, `POST /api/suggestions/{id}/{accept\|dismiss\|never}` | Inbox |
 | `GET /api/talking` | Proxy to linkflux `/api/links` when `LINKFLUX_URL` is set, else 404 |
-| `GET /api/posts/{entry_id}/content` | Miniflux's stored (already sanitized) HTML for the reader, cleaned again by niceflux |
+| `GET /api/posts/{entry_id}/content` | The post's HTML from Miniflux's `GET /v1/entries/{id}` (so `http` images come through Miniflux's media proxy, decision 013), cleaned again by niceflux |
 | `GET /healthz` | DB, Miniflux API, schema guard status |
 
 ### 6.4 Frontend
@@ -392,7 +393,13 @@ entries Miniflux has deleted is pruned monthly.
       MINIFLUX_API_KEY: ${MINIFLUX_API_KEY}
       NEXTFLUX_URL: https://nextflux.example.com   # public URL, used for "Open in Nextflux" links
       APP_TOKEN: ${NICEFLUX_TOKEN}
+  miniflux:
+    environment:
+      CLEANUP_ARCHIVE_READ_DAYS: 180   # keep read posts as long as unread ones (decision 013)
   ```
+
+- In Nextflux, leave "mark as read on scroll" off. Otherwise posts you scroll past count as read
+  (decision 013).
 
 ### 6.7 Settings
 
@@ -403,7 +410,7 @@ entries Miniflux has deleted is pruned monthly.
 | `APP_TOKEN` | unset | Enables the login gate |
 | `FAVES_RECENT_POSTS` | `3` | How many of a Front blog's most recent posts are checked for unread ones |
 | `FADE_DAYS` | `14` | Main-list blogs whose latest post is older than this fade |
-| `NEXTFLUX_URL` | unset | Nextflux's public URL. Enables "Open in Nextflux" |
+| `NEXTFLUX_URL` | unset | Nextflux's public URL. Enables "Open in Nextflux", linking to `/feed/{feed_id}/article/{entry_id}` |
 | `LINKFLUX_URL` | unset | Enables the Talking about page |
 
 ## 7. Implementation plan
@@ -417,7 +424,7 @@ Each phase is shippable on its own.
 - `niceflux` schema migration. Feed sync with resubscribe re-matching. Schema guard. `/healthz`.
 - `miniflux_db`: last N posts per feed, posts for one feed, posts since a date for a set of feeds.
 - Tests run against a real Postgres (CI service container) loaded with a fixture of Miniflux's
-  tables. Cover user scoping, `removed` entries counting as recent posts, and resubscribe
+  tables. Cover user scoping, the 180-day window (a blog with no posts left), and resubscribe
   re-matching.
 
 **Phase 1: PWA shell, manual tiers, signal capture**
@@ -427,7 +434,7 @@ Each phase is shippable on its own.
   about.
 - Reader (decision 005): `GET /api/posts/{id}/content` with an allowlist clean-up, a sandboxed
   iframe, basic reader styles, two panes on desktop and full-screen on mobile, and a fallback for
-  summary-only or cleared content.
+  summary-only content.
 - Event capture (decision 010): open, time in the reader for the bounce guard, Open original,
   dismiss and rating.
   Mark-read through the API after `BOUNCE_MS` in the reader or on Open original.
