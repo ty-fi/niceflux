@@ -29,7 +29,7 @@ argues this is the core design failure:
 |---|---|
 | Role | **Primary interface for browsing feeds and posts**, on desktop and mobile. Reading can happen elsewhere, but returning to the list must be fast. |
 | Relationship to linkflux | **Fully separate**: own repo, container, schema and database role. No shared code. linkflux may be heavily revamped. |
-| What tapping a post does | **Path C**: Phase 1 opens the original (or the Miniflux/ReactFlux entry) externally. A later phase adds an in-app **quick-look sheet**. |
+| What tapping a post does | **Read it in niceflux** (decision 005), rendered from Miniflux's stored content. Desktop has two panes (list left, post right); mobile opens the post full-screen. "Open original ↗" is always one click away. |
 | Where posts come from | **Read directly from Miniflux's Postgres tables** (read-only). niceflux keeps no copy of posts. |
 | Where tiers and rules live | **niceflux only** (`niceflux` schema). Miniflux categories and filters are untouched. |
 | Write-back to Miniflux | **Through the Miniflux API only**, never its tables: opening or dismissing a post marks it read, and, when you confirm, a feed can be paused (`disabled: true`) or unsubscribed. |
@@ -132,7 +132,7 @@ Suggestion kinds (evidence and thresholds are decided in step 1c, rules in 1d):
 | `return` | PWA becomes visible again after an `open` (`visibilitychange`) | `value = away_ms`. Roughly: under 10 s is a bounce, over 45 s is a stay. |
 | `rate` | 👍 / ☹ / clear | Stored on `post_state` and as an event |
 | `dismiss` | Dismissing a post, or a whole Front blog (one event per post shown) | Marks the post read in Miniflux. Kept separate from `open` so a skip never counts as a read. |
-| `dwell`, `scroll` | *(Phase 3)* quick-look sheet | Time in sheet and max scroll % |
+| `dwell`, `scroll` | *(Phase 3)* reader | Time in the reader and max scroll % |
 
 Events are batched in the client and sent with `navigator.sendBeacon` to `POST /api/events`.
 
@@ -211,7 +211,7 @@ touches the `public` schema.
   surface "Miniflux schema changed" in `/healthz` and the UI instead of a stack trace.
 - **Rare posters:** when Miniflux cleans up, it marks old read entries `removed` instead of deleting
   them, so titles, URLs and dates survive. "Last N posts per blog" includes `removed` entries. Their
-  content may be cleared, in which case quick-look falls back to opening the original.
+  content may be cleared, in which case the reader falls back to opening the original.
 - **Indexes:** "last N per feed" is a `LATERAL` join ordered by `published_at`, which needs only
   Miniflux's existing per-feed index at single-user scale. niceflux creates no indexes on Miniflux's
   tables.
@@ -309,7 +309,7 @@ entries Miniflux has deleted is pruned monthly.
 | `GET/POST/PUT/DELETE /api/rules[/{id}]` | Rule CRUD |
 | `GET /api/suggestions`, `POST /api/suggestions/{id}/{accept\|dismiss\|never}` | Inbox |
 | `GET /api/talking` | Proxy to linkflux `/api/links` when `LINKFLUX_URL` is set, else 404 |
-| `GET /api/posts/{entry_id}/content` | *(Phase 3)* Miniflux's stored (already sanitized) HTML for quick-look |
+| `GET /api/posts/{entry_id}/content` | Miniflux's stored (already sanitized) HTML for the reader, cleaned again by niceflux |
 | `GET /healthz` | DB, Miniflux API, schema guard status |
 
 ### 6.4 Frontend
@@ -321,7 +321,10 @@ entries Miniflux has deleted is pruned monthly.
 - **Service worker**: cache-first for the app shell, network-first for `/api/home` and the other
   reads, with the last response cached so the app opens instantly and works offline (read-only).
   Ratings made offline go into an IndexedDB queue and are flushed when back online (Phase 4).
-- **Opening posts**: `<a target="_blank" rel="noopener">`. In an installed PWA on Android this opens
+- **Reading posts** (decision 005): in-app, in a sandboxed `<iframe srcdoc>` with scripts off. Desktop
+  shows the list and the post side by side; mobile opens the post full-screen and returns to the
+  list at the same scroll position.
+- **Open original**: `<a target="_blank" rel="noopener">`. In an installed PWA on Android this opens
   a Custom Tab, and on iOS an in-app Safari sheet, so going back is one gesture. A setting picks the
   target: original URL (default), Miniflux entry, or ReactFlux entry.
 
@@ -379,6 +382,9 @@ Each phase is shippable on its own.
   App token auth.
 - `app.html/js`: Home (search, Front, Regular, Digest card), Blog, Digest, Curate, optional Talking
   about.
+- Reader (decision 005): `GET /api/posts/{id}/content` with an allowlist clean-up, a sandboxed
+  iframe, basic reader styles, two panes on desktop and full-screen on mobile, and a fallback for
+  summary-only or cleared content.
 - Impression, open and return capture. Mark-read on open through the API.
 - Manifest, service worker, icons. Verify installability on Android Chrome and iOS Safari through
   the reverse proxy.
@@ -394,11 +400,8 @@ Each phase is shippable on its own.
 - Tests: table-driven fixtures for the scorer and rule miner, cooldown and "never" behavior, rules
   never deleting data.
 
-**Phase 3: Quick-look**
-- `GET /api/posts/{id}/content` (Miniflux's stored HTML, with a strict CSP and scripts and iframes
-  stripped as defense in depth).
-- A slide-over sheet that renders in a Shadow DOM, with 👍/☹ and "Open original" pinned. Footnote
-  links (`#fn…`) open popovers instead of jumping. Dwell and scroll events, and resume position
+**Phase 3: Reader polish**
+- Footnote links (`#fn…`) open popovers instead of jumping. Dwell and scroll events, and resume position
   through `post_state.resume_pct`.
 - Score update: dwell replaces away-time as the "stay" signal when available.
 
@@ -406,7 +409,7 @@ Each phase is shippable on its own.
 - Offline rating queue. An optional engagement slider, from explicit-only to behavior-weighted (the
   post's safety valve). An Android share target ("share blog → subscribe", via Miniflux
   `/v1/discover` + `POST /v1/feeds`, which writes to Miniflux, so decide then). The "needs Fetch
-  original content" flag on Curate. Better large-table and math rendering in quick-look.
+  original content" flag on Curate. Better large-table and math rendering in the reader.
 
 ## 8. Open questions (decide during Phase 0–2)
 

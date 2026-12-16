@@ -28,6 +28,15 @@ Every row of `design.md` §2 ("Decisions made") stands, **except Stack** (and Si
 - **Stack.** niceflux is no longer tied to linkflux, so we don't need to match its stack. We still
   want something simple. Decided in step 9.
 
+## Parked
+
+Raised mid-walkthrough, to pick up at the step named.
+
+- **Prompting a new feed into the Stream** (step 6). New feeds land in Following, and 004's
+  "more than about 5 a day" suggestion needs posting history first. Until then a firehose feed
+  floods Following. Idea: Miniflux's first fetch brings in the feed's backlog with publish dates, so
+  niceflux could estimate the rate right away and ask "Stream or Following?" when the feed appears.
+
 ## Notes
 
 - Mockups use invented feed names, not real subscriptions.
