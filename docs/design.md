@@ -32,36 +32,61 @@ argues this is the core design failure:
 | What tapping a post does | **Path C**: Phase 1 opens the original (or the Miniflux/ReactFlux entry) externally. A later phase adds an in-app **quick-look sheet**. |
 | Where posts come from | **Read directly from Miniflux's Postgres tables** (read-only). niceflux keeps no copy of posts. |
 | Where tiers and rules live | **niceflux only** (`niceflux` schema). Miniflux categories and filters are untouched. |
-| Write-back to Miniflux | **Read status only**, through the Miniflux API: opening a post marks it read (`MARK_READ_IN_MINIFLUX`, default on). niceflux never writes to Miniflux's tables. |
-| Signals | **Explicit 👍/☹** on posts, plus **behavior in the PWA** (impressions, opens, away-time, and later dwell/scroll in quick-look). Not Miniflux read/star state. |
+| Write-back to Miniflux | **Through the Miniflux API only**, never its tables: opening or dismissing a post marks it read, and, when you confirm, a feed can be paused (`disabled: true`) or unsubscribed. |
+| Read state | **Miniflux's `entries.status` is the source of truth for read/unread**, read directly from its tables. Reading a post anywhere (niceflux, Miniflux, ReactFlux) counts. Opening a post in niceflux marks it read through the API, so the two stay in step. |
+| Signals | **Open** (design step 1c), including whether Miniflux read state feeds scoring. Draft: explicit 👍/☹ plus behavior in the PWA (impressions, opens, away-time, later dwell/scroll). |
 | Algorithm autonomy | **Suggest, user approves.** Nothing moves without a tap. |
 | Access | **Reverse proxy + HTTPS**, with an optional app token login in niceflux. |
 | linkflux link ranking | **Optional "Talking about" tab**, via linkflux's read-only JSON API when `LINKFLUX_URL` is set. Hidden otherwise. |
-| Stack | Same shape as linkflux because it works: Python 3.11+, FastAPI, psycopg 3, no-build vanilla JS, one Docker image. |
+| Stack | **Open** (decided in design step 9). Keep it simple, but linkflux's stack is no longer a constraint. |
 
 ## 3. Concepts
 
-### 3.1 Tiers (subscription levels)
+### 3.1 Layers (subscription levels)
 
-Every feed has exactly one tier. New feeds start in **Regular**.
+> Decisions 003 and 004. Sections 4 onward still use the old Front / Regular / Digest / Shelf
+> names and are updated as later design steps settle them.
 
-| Tier | Behavior | Post's equivalent |
+Every feed sits in one layer:
+
+| Layer | What it does | Demotion suggested when |
 |---|---|---|
-| **Front** | Top section of Home. A post stays highlighted until opened or dismissed. | "show immediately, keep at top until finished" |
-| **Regular** | Home, sorted by latest post. Posts older than `FADE_DAYS` (14) fade visually. | "show immediately, then gently fade" |
-| **Digest** | Not listed on Home. A single card ("14 posts from 6 blogs this week") opens the Digest view, grouped by blog. | "occasionally batch all new posts together" |
-| **Shelf** | Never surfaced. Reachable through search, Curate and the blog's own page. | "bookmark only" |
+| **Faves** | Favorite blogs. Their unread posts appear at the top of Home right away. A post leaves Faves after **7 days on screen unread**. | **3 posts in a row** leave Faves unread |
+| **Following** | One compact line per blog on Home. The default for new feeds. | **About a month** with no posts read from it |
+| **Background** | Off Home. Still appears in its category's weekly digest (as every non-Stream feed does). | Rarely: only when the blog **hasn't posted in 6 months** |
+| **Paused** | Paused in Miniflux through the API (`disabled: true`), so it stops fetching but keeps its posts. Hidden everywhere except Curate. | — |
+| **Stream** | Beside the chain, not in it: for frequent posters. Posts stream in time order on a page you visit on purpose, with no read state, and expire after a day or two. | — |
 
-That's four tiers, the post's suggested maximum. All four are visible and editable on one screen
-(Curate).
+The demotion chain is **Faves → Following → Background → Paused → Unsubscribed**. Unsubscribing
+(`DELETE /v1/feeds/{id}`, which also deletes the feed's stored posts in Miniflux) is a separate
+action on Curate that asks you to confirm.
 
-### 3.2 No unread counts
+**Saved searches** also feed Faves: a post from any feed (including the Stream) that matches one
+appears in Faves. Like blogs, a saved search whose last 3 matches left Faves unread gets a "retire
+this search?" suggestion. Saved searches are designed with rules in step 1d.
 
-Home is a **list of blogs, not posts**. This is the post's favorite hybrid: blogs sorted by most
-recent publication, each with its **last N posts regardless of age** (`POSTS_PER_BLOG`, default 3).
-Each blog gets one row, so a prolific feed can't take over the page. Posts you've opened get a subtly
-different color but stay in place. Each blog shows a relative "posted 3d ago", never a number of
-unread posts.
+**Reading** means a post is read in Miniflux, wherever that happened (ReactFlux counts).
+Dismissing doesn't count as reading.
+
+### 3.2 Home and the digests
+
+Home is a **list of blogs, not posts**, and nothing on it shows a number of unread posts.
+
+1. **Faves:** each Faves blog with unread posts among its `FAVES_RECENT_POSTS` (3) most recent,
+   listing just those unread posts, plus posts matching saved searches. A Faves blog with nothing
+   unread there drops into Following until it posts again.
+2. **Following:** one compact line per blog (name, latest title, "3d ago"). Blogs with unread posts
+   first, then blogs with nothing unread, sorted by latest post and slightly faded. The list is
+   long, so only part of it is shown at a time.
+3. **Stream:** at most one quiet line ("Stream · updated 4 min ago"), never a count.
+4. **Digests:** one **weekly digest per Miniflux category**, covering every feed in that category
+   except Stream feeds. The latest week is easy to reach from Home; older weeks are archived and can
+   be opened.
+5. At most one suggestion card.
+
+**Dismiss** marks posts read in Miniflux without opening them, and niceflux logs it as a dismiss
+so it can tell "skipped" from "read" (decision 002). You can dismiss one post, or a whole Faves
+blog, which dismisses exactly the posts currently shown for it.
 
 ### 3.3 Rules
 
@@ -70,7 +95,7 @@ A rule is `(scope: feed | all, field, op, value) → action`.
 - Fields: `title`, `author`, `tag`, `reading_time` (Miniflux minutes), `url`.
 - Ops: `contains` (case-insensitive), `regex`, `<`, `>`.
 - Actions: `hide` (only on the blog page, shown with its reason) or `digest` (sent to Digest even
-  when the feed is Regular or Front).
+  when the feed is Regular or Faves).
 
 Rules apply at query time, so editing a rule updates the views immediately and nothing is lost. A
 blog's page has a "show hidden (4)" toggle, and each hidden post is labeled with the rule that hid it
@@ -83,14 +108,18 @@ changes. Each suggestion carries its evidence in plain words and offers **Accept
 / Never for this feed**. Suggestions appear as a quiet badge on the Curate tab, and at most one at a
 time as an inline card at the bottom of Home. They never pop up as modals.
 
-Suggestion kinds:
+Suggestion kinds (evidence and thresholds are decided in step 1c, rules in 1d):
 
-1. **Demote** (Front→Regular, Regular→Digest, Digest→Shelf). Example: "You've seen 11 of Alice's
-   posts here and opened 1. Move Alice to Digest?"
-2. **Promote**. Example: "You opened 6 of Bob's last 7 posts and 👍'd 3. Move Bob to Front?" This
-   favors rare posters on purpose, so they stop getting buried.
-3. **Rule**. Example: "You ☹'d 5 of Alice's posts with 'Open Thread' in the title. Hide those?"
-   Another: "You skip Carol's posts over 20 min. Send those to Digest?"
+1. **Demote** one step down the chain in §3.1, using the triggers there. Example: "Pell's Almanac's
+   last 3 posts left Faves unread. Move it to Following?"
+2. **Promote**. Example: "You read 6 of Bob's last 7 posts. Move Bob to Faves?" This favors rare
+   posters on purpose, so they stop getting buried.
+3. **Move to the Stream**, for feeds posting more than about 5 times a day. Example: "Small Engines
+   posted 41 times this week. Move it to the Stream?"
+4. **Retire a saved search** whose last 3 matches left Faves unread.
+5. **Rule**. Example: "You ☹'d 5 of Alice's posts with 'Open Thread' in the title. Hide those?"
+6. **Review a rule** that fires much more or much less often than expected. A soft ask, never a
+   change. Example: "'heat pump' matched 23 posts this week and you read 2. Narrow it?"
 
 ## 4. Signals and scoring
 
@@ -102,7 +131,7 @@ Suggestion kinds:
 | `open` | User taps a post | Also triggers a Miniflux mark-read when enabled |
 | `return` | PWA becomes visible again after an `open` (`visibilitychange`) | `value = away_ms`. Roughly: under 10 s is a bounce, over 45 s is a stay. |
 | `rate` | 👍 / ☹ / clear | Stored on `post_state` and as an event |
-| `dismiss` | Swipe or "✓ seen" on a Front post | |
+| `dismiss` | Dismissing a post, or a whole Front blog (one event per post shown) | Marks the post read in Miniflux. Kept separate from `open` so a skip never counts as a read. |
 | `dwell`, `scroll` | *(Phase 3)* quick-look sheet | Time in sheet and max scroll % |
 
 Events are batched in the client and sent with `navigator.sendBeacon` to `POST /api/events`.
@@ -139,8 +168,8 @@ filter with an easier problem.
 ## 5. Views (PWA tabs)
 
 1. **Home**: search box first (typing "dyn" instantly filters blogs by name prefix, client-side),
-   then the Front section, then Regular blogs sorted by latest post, then the Digest card, then at
-   most one suggestion card.
+   then the Front section (Front blogs with unread posts, and those posts), then the compact main
+   list sorted by latest post, then the Digest card, then at most one suggestion card. See §3.2.
 2. **Blog** (`/#/blog/{feed_id}`): every post Miniflux still has for that feed, with tier control,
    hidden posts and their reasons, rules, and stats ("you've opened 4 of the last 12").
 3. **Digest**: posts from Digest-tier feeds and digest rules since a chosen boundary (default:
@@ -269,12 +298,13 @@ entries Miniflux has deleted is pruned monthly.
 
 | Method & path | Purpose |
 |---|---|
-| `GET /api/home` | Front, Regular (each blog with last N posts and post_state), digest summary, top suggestion |
+| `GET /api/home` | Front blogs with their unread recent posts, the compact main list, digest summary, top suggestion |
+| `POST /api/dismiss` | `{entry_ids: [...]}`. Marks them read through the Miniflux API and logs a `dismiss` event for each. Dismissing a blog sends the ids it showed |
 | `GET /api/blogs/{feed_id}?include_hidden=1` | All posts, each with `hidden_by` rule ids, plus stats and rules |
 | `PUT /api/blogs/{feed_id}/tier` | `{tier}`. Sets `tier_source=manual` and starts the cooldown |
 | `GET /api/digest?since=` | Digest posts grouped by blog |
 | `GET /api/curate` | All feeds with tier, folder, last post, volume, score, impressions and opens |
-| `POST /api/events` | Batched events (sendBeacon). An `open` triggers `mark_read` when enabled |
+| `POST /api/events` | Batched events (sendBeacon). An `open` marks the post read through the Miniflux API |
 | `PUT /api/posts/{entry_id}/rating` | `{rating: 1 \| -1 \| 0}` |
 | `GET/POST/PUT/DELETE /api/rules[/{id}]` | Rule CRUD |
 | `GET /api/suggestions`, `POST /api/suggestions/{id}/{accept\|dismiss\|never}` | Inbox |
@@ -325,9 +355,8 @@ entries Miniflux has deleted is pruned monthly.
 | `DATABASE_URL` | required | Miniflux's Postgres, ideally as the `niceflux` role |
 | `MINIFLUX_URL`, `MINIFLUX_API_KEY` | required | API for the user id and mark-read |
 | `APP_TOKEN` | unset | Enables the login gate |
-| `MARK_READ_IN_MINIFLUX` | `true` | Mark entries read in Miniflux when opened from the PWA |
-| `POSTS_PER_BLOG` | `3` | Posts shown per blog row on Home |
-| `FADE_DAYS` | `14` | Regular-tier posts older than this fade |
+| `FAVES_RECENT_POSTS` | `3` | How many of a Front blog's most recent posts are checked for unread ones |
+| `FADE_DAYS` | `14` | Main-list blogs whose latest post is older than this fade |
 | `MINIFLUX_PUBLIC_URL`, `REACTFLUX_URL` | unset | Enable the "Open in…" targets |
 | `LINKFLUX_URL` | unset | Enables the Talking about tab |
 
