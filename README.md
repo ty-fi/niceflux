@@ -9,6 +9,6 @@ desktop and mobile that runs as a sidecar next to Miniflux.
 Inspired by Dynomight's [*Feed readers have colossal screaming design issues*](https://dynomight.net/feed-readers/).
 
 **Status: design only.** See [docs/design.md](docs/design.md) for the spec, and
-[docs/decisions/](docs/decisions/) for the decision log. The plan is to settle the post row,
+[docs/decisions/](docs/decisions/) for the decision log. The post row is settled; the plan is to settle
 navigation and stack, then build a rough prototype
 ([000](docs/decisions/000-process-and-scope.md) has the plan).

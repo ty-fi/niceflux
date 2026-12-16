@@ -9,7 +9,7 @@ Decided 2026-12-16.
   look the same. Whether dismisses count toward suggestions is decided in step 1c.
 - You can dismiss **one post** or **a whole Front blog**. Dismissing a blog dismisses exactly the
   posts currently shown for it, not posts that arrived after the page loaded.
-- How dismissing looks (swipe, button, menu) is decided with the post row in step 2.
+- How dismissing looks is decided in 011: hover on desktop, swipe on mobile, with Undo.
 
 ## Removed
 

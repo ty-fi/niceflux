@@ -15,9 +15,10 @@ The goal is a usable prototype soon, so the remaining steps are split in two.
 **Done**
 - 1 · Core model: layers, Home, read state, dismiss (001–004), and signals (006–010)
 - 5 · Opening posts: in-app reading (005)
+- 2 · Post row: hover on desktop, swipe on mobile (011)
 
 **Decide before building**, because they change how it works:
-1. **Step 2 · Post row.** How a post looks in lists, and how dismissing looks (swipe, button, menu).
+1. ~~**Step 2 · Post row.**~~ Done (011).
 2. **Step 3 · Navigation.** Tabs on mobile, sidebar on desktop, and where Stream, Digests and
    Curate live.
 3. **Step 9 · Behind the scenes.** Stack, auth, deployment beside Miniflux, plus the checks already

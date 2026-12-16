@@ -193,9 +193,12 @@ filter with an easier problem.
 5. **Talking about** *(optional)*: linkflux's ranked links, fetched from `LINKFLUX_URL/api/links`.
    The tab is hidden when that setting is unset or linkflux is unreachable.
 
-Each post row has a title, relative date, `reading_time`, a 👍/☹ pair (tap targets ≥ 40 px) and an
-overflow menu with "Open in Nextflux" (shown when `NEXTFLUX_URL` is set). There is no "Open in
-Miniflux": Nextflux is the everyday reader.
+**Post rows** (decision 011) show the title and `reading_time`. A Faves blog heading shows the blog's
+latest-post age. 👍/☹ live in the reader, not on rows. On desktop, hovering (or focusing) a post
+shows ✕ and ⋯, and hovering a blog heading shows "Dismiss N". On mobile, swipe a post or a blog
+heading left to dismiss, and long-press for the menu. The menu has Dismiss, Open original ↗ and
+"Open in Nextflux" (when `NEXTFLUX_URL` is set; there is no "Open in Miniflux"). Every dismiss shows
+an Undo toast, and the write to Miniflux waits until it closes.
 
 ## 6. Architecture
 
