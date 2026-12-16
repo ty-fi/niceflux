@@ -37,6 +37,12 @@ Raised mid-walkthrough, to pick up at the step named.
   floods Following. Idea: Miniflux's first fetch brings in the feed's backlog with publish dates, so
   niceflux could estimate the rate right away and ask "Stream or Following?" when the feed appears.
 
+- **Rules and saved searches** (after a working prototype; was step 1d). Decided 2026-12-16:
+  sort out how rules fit once there's something usable to try. Saved searches go with them, so
+  the prototype's Faves holds only favorite blogs. Open items waiting there: what a rule can do,
+  how rule suggestions are found, reviewing rules that misfire (004's meta-suggestion), editing
+  rules, and whether a rule is suggested before a ☹☹ demotion when the posts share a pattern (009).
+
 ## Notes
 
 - Mockups use invented feed names, not real subscriptions.
