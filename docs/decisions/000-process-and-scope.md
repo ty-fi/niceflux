@@ -64,9 +64,9 @@ Raised mid-walkthrough, to pick up at the step named.
 
 ## Direction change (2026-12-17)
 
-After using the M0–M3 prototype on a real install, niceflux moves inside stock Nextflux (021). Next:
-design the overlay's details (reader controls, niceflux's lists in Nextflux's column, signing in,
-fallbacks), then build it. M4 (suggestions) follows, with its card shown in the overlay.
+After using the M0–M3 prototype on a real install, niceflux moves inside stock Nextflux (021). The
+overlay is designed (021–029) and `design.md` is rewritten for it. Next: build it in milestones O1–O4
+(`design.md` §6), then M4 (suggestions).
 
 ## Notes
 
