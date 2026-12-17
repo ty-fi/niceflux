@@ -1,7 +1,7 @@
 # niceflux: design spec
 
 Status: **designed, not built yet** · rewritten 2026-12-17 (step 10). Each decision is recorded in
-`docs/decisions/` (001–022), and the process is in `000-process-and-scope.md`. Where this spec and a
+`docs/decisions/` (001–024), and the process is in `000-process-and-scope.md`. Where this spec and a
 decision record disagree, the later decision wins; please fix the spec.
 
 niceflux is a companion app for [Miniflux](https://github.com/miniflux/v2). It's an installable web
@@ -28,7 +28,7 @@ argues this is the core design failure:
 | Question | Decision | Record |
 |---|---|---|
 | Role | The main way to browse feeds and posts, on desktop and mobile. Reading elsewhere (Nextflux, Miniflux) still counts. | 000 |
-| Where it lives | **Inside stock Nextflux** (021): a niceflux group in Nextflux's sidebar, niceflux's lists in its article column, posts in its reader, plus reader controls. niceflux sits in front of Nextflux and adds one script. The standalone app described in §4 is archived as release `v0.1.0` (022). | 021, 022 |
+| Where it lives | **Inside stock Nextflux** (021, 023, 024): a niceflux group in Nextflux's sidebar, niceflux's lists in its article column, posts in its reader, plus reader controls. niceflux sits in front of Nextflux and adds one script. The standalone app described in §4 is archived as release `v0.1.0` (022). | 021, 022 |
 | Relationship to linkflux | Fully separate: own repo, container, schema and database role. Deployment is copied from it. | 000, 016 |
 | Where posts come from | Read directly from Miniflux's Postgres tables (read-only). niceflux keeps no copy of posts. | 000 |
 | Read state | Miniflux's `entries.status`. A post read anywhere counts. | 001 |
