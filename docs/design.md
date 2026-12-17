@@ -1,7 +1,7 @@
 # niceflux: design spec
 
 Status: **designed, not built yet** · rewritten 2026-12-17 (step 10). Each decision is recorded in
-`docs/decisions/` (001–018), and the process is in `000-process-and-scope.md`. Where this spec and a
+`docs/decisions/` (001–019), and the process is in `000-process-and-scope.md`. Where this spec and a
 decision record disagree, the later decision wins; please fix the spec.
 
 niceflux is a companion app for [Miniflux](https://github.com/miniflux/v2). It's an installable web
@@ -128,6 +128,8 @@ the right; Curate takes the full width.
 
 Top to bottom:
 
+0. **Header:** "niceflux", a ↻ manual sync (019) with "synced 4 min ago" beside it, and the Curate
+   link.
 1. **Search box.** Typing "dyn" filters blogs by name, instantly, in the browser.
 2. **Faves:** each Faves blog with unread posts among its `FAVES_RECENT_POSTS` (3) most recent,
    listing just those posts. A Faves blog with none drops into Following, marked ★, until it posts
@@ -198,7 +200,7 @@ is unset or linkflux is unreachable.
 ```
                  ┌──── read-only SQL ────▶ Miniflux tables: entries, feeds, categories, schema_version
  niceflux ───────┤
- (FastAPI + PWA) ├──── Miniflux API ─────▶ /v1/me, /v1/entries (content, mark read), /v1/feeds/{id}
+ (FastAPI + PWA) ├──── Miniflux API ─────▶ /v1/me, /v1/entries (content, mark read), /v1/feeds (refresh, pause)
                  ├──── read/write SQL ───▶ niceflux schema
                  └──── optional HTTP ────▶ linkflux /api/links
 ```
@@ -305,6 +307,9 @@ asyncio tasks in the same process (014):
 - **Read poller** (every few minutes): find posts that became read since the last checkpoint, group
   them by `changed_at`, and record them in `miniflux_read_log` (007).
 - **Suggestion engine** (hourly, and shortly after a rating): evaluate §3.3 and write suggestions.
+- **Manual sync** (019, the ↻ on Home): ask Miniflux to refresh all feeds (`PUT /v1/feeds/refresh`,
+  which runs in the background), run feed sync and the read poller, then run the poller again after
+  about 10 s. A second request within a minute skips the Miniflux refresh.
 
 ### 5.4 HTTP API
 
@@ -313,6 +318,7 @@ asyncio tasks in the same process (014):
 | `POST /login`, `POST /logout` | Sign in with Miniflux credentials, sign out (015) |
 | `POST /api/sessions/revoke` | Sign out everywhere |
 | `GET /api/home` | Faves blogs and their posts, Following, Stream line, digests card, top suggestion |
+| `POST /api/sync` | Manual sync (019). Returns when niceflux's own sync is done; the client reloads after ~10 s |
 | `GET /api/stream` | Stream posts from the last `STREAM_DAYS` |
 | `GET /api/digests`, `GET /api/digests/{category_id}?week=YYYY-MM-DD` | Weeks and categories available; one digest (`week` is its Sunday) |
 | `GET /api/blogs/{feed_id}` | The feed's posts, layer and counts |
@@ -326,7 +332,7 @@ asyncio tasks in the same process (014):
 | `POST /api/events` | Batched events, sent with `navigator.sendBeacon` |
 | `GET /api/suggestions`, `POST /api/suggestions/{id}/{accept\|later\|never}` | Suggestions |
 | `GET /api/talking` | Proxy to linkflux when `LINKFLUX_URL` is set, else 404 |
-| `GET /healthz` | Database, Miniflux API, schema guard |
+| `GET /healthz` | Database, Miniflux API, schema guard, time of the last sync |
 
 ### 5.5 Front end
 
@@ -419,7 +425,8 @@ fixture of Miniflux's tables; Miniflux API calls go through a mocked `httpx` tra
 - Home: search, Faves, Following, ★ blogs, "nothing in 6 months".
 - Reader: content from the API, cleaned, sandboxed, two panes on desktop, full-screen on mobile.
   Marks read after `BOUNCE_MS` or on Open original. Open in Nextflux.
-- Layers set by hand from a simple selector. Manifest and icons so it installs.
+- Layers set by hand from a simple selector. The ↻ manual sync (019). Manifest and icons so it
+  installs.
 - Tests: Home ordering and Faves rules (`FAVES_RECENT_POSTS`, `FAVES_DAYS`), sign-in, the mark-read
   call.
 
