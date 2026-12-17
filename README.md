@@ -8,8 +8,9 @@ desktop and mobile that runs as a sidecar next to Miniflux.
 
 Inspired by Dynomight's [*Feed readers have colossal screaming design issues*](https://dynomight.net/feed-readers/).
 
-**Status: early prototype, not usable yet.** The skeleton (milestone M0) syncs feeds from Miniflux
-and reports its health; the app itself arrives in M1. See [docs/design.md](docs/design.md) for the
+**Status: early prototype.** Milestone M1 is in: sign in with your Miniflux account, a first-run
+setup that proposes a layer for each feed, Home (Faves and Following), the reader, and moving feeds
+between layers. Dismissing, signals, the Stream, Digests and suggestions come in later milestones. See [docs/design.md](docs/design.md) for the
 spec and its build plan (§6), and [docs/decisions/](docs/decisions/) for the decision log.
 
 ## Running it

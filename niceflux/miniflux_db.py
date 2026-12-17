@@ -98,3 +98,24 @@ async def posts_since(pool: AsyncConnectionPool, user_id: int, feed_ids: list[in
           AND e.published_at >= %s AND (%s::timestamptz IS NULL OR e.published_at < %s)
         ORDER BY e.published_at DESC, e.id DESC
     """, (user_id, list(feed_ids), since, until, until))
+
+
+async def read_history(pool: AsyncConnectionPool, user_id: int, bulk_min: int) -> list[dict]:
+    """Every post Miniflux has as read, with whether it was read in bulk: posts changed by one action
+    share an exact `changed_at`, and groups of `bulk_min` or more are bulk reads (decision 007)."""
+    return await _fetch(pool, """
+        SELECT id, feed_id, changed_at,
+               count(*) OVER (PARTITION BY changed_at) >= %s AS bulk
+        FROM public.entries
+        WHERE user_id = %s AND status = 'read'
+    """, (bulk_min, user_id))
+
+
+async def post_counts(pool: AsyncConnectionPool, user_id: int, recent_since: datetime) -> list[dict]:
+    """Per feed: how many posts Miniflux still has, and how many were published since `recent_since`."""
+    return await _fetch(pool, """
+        SELECT feed_id, count(*) AS total, count(*) FILTER (WHERE published_at >= %s) AS recent
+        FROM public.entries
+        WHERE user_id = %s
+        GROUP BY feed_id
+    """, (recent_since, user_id))

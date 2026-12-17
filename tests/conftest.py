@@ -6,14 +6,21 @@ empty `niceflux` schema. Tests that write to the database are skipped when TEST_
 
 from __future__ import annotations
 
+import base64
+import json
 import os
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import httpx
 import psycopg
 import pytest
+from fastapi.testclient import TestClient
 
 from niceflux import db
+from niceflux.config import Settings
+from niceflux.main import create_app
 
 DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 SCHEMA_SQL = (Path(__file__).parent / "miniflux_schema.sql").read_text()
@@ -49,13 +56,16 @@ class Miniflux:
             (user_id, category_id, title, url, url.rsplit("/", 1)[0], disabled, hidden)).fetchone()[0]
 
     def entry(self, user_id: int, feed_id: int, *, title: str | None = None, published: datetime | None = None,
-              status: str = "unread", reading_time: int = 3) -> int:
+              status: str = "unread", reading_time: int = 3, changed: datetime | None = None,
+              created: datetime | None = None) -> int:
+        """A post. `changed` is when its status last changed: posts read in one bulk action share it."""
         self._n += 1
         published = published or ago(hours=self._n)
+        changed = changed or published + timedelta(seconds=self._n)  # one-at-a-time by default
         return self.conn.execute(
-            "INSERT INTO public.entries (user_id, feed_id, hash, published_at, created_at, title, url, status, reading_time) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (user_id, feed_id, f"h{self._n}", published, published, title or f"Post {self._n}",
+            "INSERT INTO public.entries (user_id, feed_id, hash, published_at, created_at, changed_at, title, url, "
+            "status, reading_time) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+            (user_id, feed_id, f"h{self._n}", published, created or published, changed, title or f"Post {self._n}",
              f"https://example.com/p/{self._n}", status, reading_time)).fetchone()[0]
 
     def set_feed(self, feed_id: int, **columns) -> None:
@@ -81,3 +91,78 @@ async def pool(miniflux):
     await db.migrate(pool)
     yield pool
     await pool.close()
+
+
+class FakeMiniflux:
+    """A fake Miniflux API for app tests. Records every call; knows one user's password."""
+
+    def __init__(self, user_id: int, username: str = "me", password: str = "right"):
+        self.user_id, self.username, self.password = user_id, username, password
+        self.calls: list[tuple[str, str, object]] = []
+        self.other_users: dict[str, tuple[str, int]] = {}  # username -> (password, id)
+        self.entries: dict[int, dict] = {}
+        self.down = False
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content) if request.content else None
+        self.calls.append((request.method, request.url.path, body))
+        if self.down:
+            return httpx.Response(503)
+        path = request.url.path
+        if path == "/v1/me":
+            auth = request.headers.get("authorization")
+            if auth is None:
+                return httpx.Response(200, json={"id": self.user_id, "username": self.username, "timezone": "UTC"})
+            username, _, password = base64.b64decode(auth.split()[1]).decode().partition(":")
+            if username == self.username and password == self.password:
+                return httpx.Response(200, json={"id": self.user_id, "username": username})
+            if self.other_users.get(username, (None,))[0] == password:
+                return httpx.Response(200, json={"id": self.other_users[username][1], "username": username})
+            return httpx.Response(401, json={"error_message": "Access Unauthorized"})
+        if path.startswith("/v1/entries/") and request.method == "GET":
+            entry = self.entries.get(int(path.rsplit("/", 1)[1]))
+            return httpx.Response(200, json=entry) if entry else httpx.Response(404)
+        return httpx.Response(204)
+
+    @property
+    def transport(self) -> httpx.MockTransport:
+        return httpx.MockTransport(self.handler)
+
+    def writes(self) -> list[tuple[str, str, object]]:
+        return [c for c in self.calls if c[0] != "GET"]
+
+
+def app_settings(**overrides) -> Settings:
+    return Settings(database_url=DATABASE_URL, miniflux_url="http://miniflux:8080", miniflux_api_key="key",
+                    **overrides)
+
+
+def wait_for(client: TestClient, check, timeout: float = 5.0) -> dict:
+    deadline = time.monotonic() + timeout
+    while True:
+        body = client.get("/healthz").json()
+        if check(body) or time.monotonic() > deadline:
+            return body
+        time.sleep(0.05)
+
+
+@pytest.fixture
+def make_app(miniflux):
+    """make_app(fake, **settings) -> a started TestClient on https (the session cookie is Secure)."""
+    clients = []
+
+    def make(fake: FakeMiniflux, **overrides) -> TestClient:
+        client = TestClient(create_app(app_settings(**overrides), miniflux_transport=fake.transport),
+                            base_url="https://testserver")
+        client.__enter__()
+        clients.append(client)
+        wait_for(client, lambda b: b["last_sync"] or b["miniflux"]["error"])
+        return client
+
+    yield make
+    for client in clients:
+        client.__exit__(None, None, None)
+
+
+def sign_in(client: TestClient, username: str = "me", password: str = "right"):
+    return client.post("/login", json={"username": username, "password": password})
