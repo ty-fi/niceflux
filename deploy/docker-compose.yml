@@ -1,5 +1,6 @@
 # Example stack: Miniflux + Nextflux + niceflux sharing one Postgres.
-# Merge the `niceflux` service (and the Miniflux setting below) into your existing compose file.
+# Merge `niceflux-db-init` and `niceflux` (and the Miniflux setting below) into your existing compose
+# file, and add NICEFLUX_DB_PASSWORD and NICEFLUX_MINIFLUX_API_KEY to your .env.
 services:
   db:
     image: postgres:17-alpine
@@ -29,23 +30,49 @@ services:
       # niceflux works from Miniflux's stored posts. Keep read posts as long as unread ones
       # (180 days) instead of the default 60 (decision 013).
       CLEANUP_ARCHIVE_READ_DAYS: "180"
+    healthcheck:
+      test: ["CMD", "/usr/bin/miniflux", "-healthcheck", "auto"]
 
   nextflux:
     image: electh/nextflux:latest
     ports:
       - "3000:3000"
 
-  niceflux:
-    image: ghcr.io/ty-fi/niceflux:latest
+  # Runs on every `docker compose up`, then exits. Creates niceflux's own database role if it's
+  # missing and keeps its password in step with NICEFLUX_DB_PASSWORD. The role owns the `niceflux`
+  # schema and can only read the four Miniflux tables niceflux needs. Safe to run any number of
+  # times; the same SQL is in deploy/init-niceflux.sql for running by hand.
+  niceflux-db-init:
+    image: postgres:17-alpine
     depends_on:
-      db:
+      miniflux:                     # healthy only after Miniflux has created its tables
         condition: service_healthy
+    environment:
+      PGPASSWORD: ${DB_PASSWORD:-secret}               # the Postgres superuser's password
+      NICEFLUX_DB_PASSWORD: ${NICEFLUX_DB_PASSWORD:?set NICEFLUX_DB_PASSWORD in .env (letters and digits)}
+    command:
+      - sh
+      - -c
+      - |
+        psql -h db -U miniflux -d miniflux -v ON_ERROR_STOP=1 -v pw="$$NICEFLUX_DB_PASSWORD" <<'SQL'
+        SELECT 'CREATE ROLE niceflux LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'niceflux')\gexec
+        ALTER ROLE niceflux PASSWORD :'pw';
+        CREATE SCHEMA IF NOT EXISTS niceflux AUTHORIZATION niceflux;
+        ALTER SCHEMA niceflux OWNER TO niceflux;
+        GRANT USAGE ON SCHEMA public TO niceflux;
+        GRANT SELECT ON public.entries, public.feeds, public.categories, public.schema_version TO niceflux;
+        SQL
+    restart: "no"
+
+  niceflux:
+    image: ghcr.io/ty-fi/niceflux:dev   # the prototype; :latest once it reaches main
+    depends_on:
+      niceflux-db-init:
+        condition: service_completed_successfully
     ports:
       - "8082:8000"
     environment:
-      # Same Postgres as Miniflux. niceflux reads Miniflux's tables and writes only to its own
-      # `niceflux` schema. For a least-privilege role, run init-niceflux.sql once.
-      DATABASE_URL: postgresql://miniflux:${DB_PASSWORD:-secret}@db/miniflux
+      DATABASE_URL: postgresql://niceflux:${NICEFLUX_DB_PASSWORD}@db/miniflux
       MINIFLUX_URL: http://miniflux:8080
       MINIFLUX_API_KEY: ${NICEFLUX_MINIFLUX_API_KEY}   # Miniflux: Settings → API Keys
       NEXTFLUX_URL: https://nextflux.example.com       # public URL, for "Open in Nextflux" links

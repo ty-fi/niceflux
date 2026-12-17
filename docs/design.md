@@ -374,31 +374,28 @@ asyncio tasks in the same process (014):
   `latest`, by version and by commit.
 - Behind the same reverse proxy as Miniflux and Nextflux, on its own hostname, over HTTPS (the PWA
   and the `Secure` cookie need it).
-- It must share Miniflux's Postgres. `deploy/init-niceflux.sql` creates a least-privilege role:
-
-  ```sql
-  CREATE ROLE niceflux LOGIN PASSWORD 'change-me';
-  CREATE SCHEMA IF NOT EXISTS niceflux AUTHORIZATION niceflux;
-  GRANT USAGE ON SCHEMA public TO niceflux;
-  GRANT SELECT ON public.entries, public.feeds, public.categories, public.schema_version TO niceflux;
-  ```
-
-- `deploy/docker-compose.yml` is an example stack (Postgres, Miniflux, Nextflux, niceflux) to merge
-  into your own:
+- It must share Miniflux's Postgres. A one-shot `niceflux-db-init` service (016) runs on every
+  `docker compose up`, after Miniflux is healthy (so its tables exist), as the Postgres superuser.
+  It creates a least-privilege `niceflux` role if missing, sets its password from `.env`, makes it
+  the owner of the `niceflux` schema, and grants `SELECT` on `entries`, `feeds`, `categories` and
+  `schema_version`. Every statement is safe to repeat. The same SQL is in `deploy/init-niceflux.sql`
+  for running by hand. niceflux itself starts only after it succeeds.
+- `deploy/docker-compose.yml` is an example stack (Postgres, Miniflux, Nextflux, `niceflux-db-init`,
+  niceflux) to merge into your own. niceflux's part:
 
   ```yaml
   niceflux:
-    image: ghcr.io/ty-fi/niceflux:latest
+    image: ghcr.io/ty-fi/niceflux:dev   # :latest once it reaches main
     depends_on:
-      db:
-        condition: service_healthy
+      niceflux-db-init:
+        condition: service_completed_successfully
     ports:
       - "8082:8000"
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://niceflux:change-me@db/miniflux
+      DATABASE_URL: postgresql://niceflux:${NICEFLUX_DB_PASSWORD}@db/miniflux
       MINIFLUX_URL: http://miniflux:8080
-      MINIFLUX_API_KEY: ${MINIFLUX_API_KEY}
+      MINIFLUX_API_KEY: ${NICEFLUX_MINIFLUX_API_KEY}
       NEXTFLUX_URL: https://nextflux.example.com   # public URL, for "Open in Nextflux" links
   miniflux:
     environment:

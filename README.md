@@ -18,9 +18,21 @@ spec and its build plan (§6), and [docs/decisions/](docs/decisions/) for the de
 ## Running it
 
 niceflux runs next to Miniflux and shares its Postgres, since it reads Miniflux's tables. See
-[`deploy/docker-compose.yml`](deploy/docker-compose.yml) for an example stack, and run
-[`deploy/init-niceflux.sql`](deploy/init-niceflux.sql) once for a least-privilege database role.
-Set `CLEANUP_ARCHIVE_READ_DAYS=180` on Miniflux so read posts are kept as long as unread ones.
+[`deploy/docker-compose.yml`](deploy/docker-compose.yml) for an example stack. To add niceflux to
+your own:
+
+1. Copy the `niceflux-db-init` and `niceflux` services into your compose file, and change the
+   service names `db` and `miniflux` in them to yours if they differ.
+2. In your `.env`, add `NICEFLUX_DB_PASSWORD` (letters and digits only) and
+   `NICEFLUX_MINIFLUX_API_KEY` (Miniflux: Settings → API Keys). `niceflux-db-init` reads your
+   Postgres superuser's password from the same variable the `db` service uses.
+3. Set `CLEANUP_ARCHIVE_READ_DAYS=180` on Miniflux so read posts are kept as long as unread ones.
+4. `docker compose up -d`, then open niceflux's `/healthz`.
+
+`niceflux-db-init` runs on every `docker compose up` and exits. It creates niceflux's own database
+role if it's missing, keeps its password in step with `.env`, and lets it read only the four Miniflux
+tables niceflux needs. It's safe to run any number of times. To set the role up by hand instead, see
+[`deploy/init-niceflux.sql`](deploy/init-niceflux.sql).
 
 | Env | Default | Meaning |
 |---|---|---|
