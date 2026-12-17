@@ -21,8 +21,8 @@ The goal is a usable prototype soon, so the remaining steps are split in two.
 **Decide before building**, because they change how it works:
 1. ~~**Step 2 · Post row.**~~ Done (011).
 2. ~~**Step 3 · Navigation.**~~ Done (012).
-3. **Step 9 · Behind the scenes.** Auth and deployment beside Miniflux. The flagged checks (013) and
-   the stack (014) are done.
+3. **Step 9 · Behind the scenes.** Deployment beside Miniflux. The flagged checks (013), the stack
+   (014) and sign-in (015) are done.
 4. **Step 10 · Rewrite the spec and plan the build.**
 
 **Build roughly, then refine by using the prototype**

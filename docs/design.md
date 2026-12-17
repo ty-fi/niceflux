@@ -37,7 +37,7 @@ argues this is the core design failure:
 | Read state | **Miniflux's `entries.status` is the source of truth for read/unread**, read directly from its tables. Reading a post anywhere (niceflux, Miniflux, Nextflux) counts. A post open in niceflux's reader for 10 s, or opened with Open original, is marked read through the API, so the two stay in step. A quicker bounce leaves it unread (decision 006). |
 | Signals | **Plain counts** (decisions 006–010): posts read (in niceflux past a 10 s bounce guard, or one at a time anywhere in Miniflux), skips (dismisses and bulk reads), and 👍/☹ with their own trigger. No engagement score, impressions or scroll tracking. |
 | Algorithm autonomy | **Suggest, user approves.** Nothing moves without a tap. |
-| Access | **Reverse proxy + HTTPS**, with an optional app token login in niceflux. |
+| Access | **Reverse proxy + HTTPS**, and sign-in with your Miniflux username and password (decision 015). |
 | linkflux link ranking | **Optional "Talking about" page**, via linkflux's read-only JSON API when `LINKFLUX_URL` is set. Hidden otherwise. |
 | Stack | **Python (FastAPI, psycopg, plain SQL) and plain JavaScript with no build step**, in one container (decision 014). Background jobs run in the same process. |
 
@@ -314,6 +314,12 @@ CREATE TABLE niceflux.suggestions (
 );
 
 CREATE TABLE niceflux.state (key text PRIMARY KEY, value text NOT NULL);
+
+CREATE TABLE niceflux.sessions (            -- decision 015
+  id          text PRIMARY KEY,             -- random, stored in the cookie
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  expires_at  timestamptz NOT NULL
+);
 ```
 
 **Feed sync** (every 10 min and at startup):
@@ -363,11 +369,15 @@ entries Miniflux has deleted is pruned monthly.
 
 ### 6.5 Auth
 
-- `APP_TOKEN` env var. When it's set, every route except `/healthz` and the static shell requires a
-  session cookie. `/login` takes the token and sets an `HttpOnly; Secure; SameSite=Lax` cookie
-  signed with HMAC of the token, valid for 90 days. When it's unset, there's no login.
-- This is meant to sit behind the reverse proxy's HTTPS. The proxy may add its own auth, and the
-  token is defense in depth because niceflux stores personal data and writes to Miniflux.
+- **Sign in with your Miniflux account** (decision 015). `/login` checks the username and password
+  with Miniflux's `GET /v1/me` (HTTP Basic auth). Only the user `MINIFLUX_API_KEY` belongs to can
+  sign in, and the password is never stored.
+- A session is a random id in an `HttpOnly; Secure; SameSite=Lax` cookie, valid for 90 days, kept in
+  `niceflux.sessions`. Every route except `/login`, `/healthz` and the static shell needs one.
+  Failed logins are rate-limited. Curate has "Sign out everywhere".
+- Doesn't work if Miniflux runs with `DISABLE_LOCAL_AUTH`, since its API then refuses Basic auth.
+- This is meant to sit behind the reverse proxy's HTTPS. The proxy may add its own auth; niceflux's
+  sign-in stays on because it stores personal data and writes to Miniflux.
 
 ### 6.6 Deployment
 
@@ -393,7 +403,6 @@ entries Miniflux has deleted is pruned monthly.
       MINIFLUX_URL: http://miniflux:8080
       MINIFLUX_API_KEY: ${MINIFLUX_API_KEY}
       NEXTFLUX_URL: https://nextflux.example.com   # public URL, used for "Open in Nextflux" links
-      APP_TOKEN: ${NICEFLUX_TOKEN}
   miniflux:
     environment:
       CLEANUP_ARCHIVE_READ_DAYS: 180   # keep read posts as long as unread ones (decision 013)
@@ -408,7 +417,6 @@ entries Miniflux has deleted is pruned monthly.
 |---|---|---|
 | `DATABASE_URL` | required | Miniflux's Postgres, ideally as the `niceflux` role |
 | `MINIFLUX_URL`, `MINIFLUX_API_KEY` | required | API for the user id and mark-read |
-| `APP_TOKEN` | unset | Enables the login gate |
 | `FAVES_RECENT_POSTS` | `3` | How many of a Front blog's most recent posts are checked for unread ones |
 | `FADE_DAYS` | `14` | Main-list blogs whose latest post is older than this fade |
 | `NEXTFLUX_URL` | unset | Nextflux's public URL. Enables "Open in Nextflux", linking to `/feed/{feed_id}/article/{entry_id}` |
