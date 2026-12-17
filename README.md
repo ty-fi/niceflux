@@ -8,9 +8,11 @@ desktop and mobile that runs as a sidecar next to Miniflux.
 
 Inspired by Dynomight's [*Feed readers have colossal screaming design issues*](https://dynomight.net/feed-readers/).
 
-**Status: early prototype.** Milestone M1 is in: sign in with your Miniflux account, a first-run
-setup that proposes a layer for each feed, Home (Faves and Following), the reader, and moving feeds
-between layers. Dismissing, signals, the Stream, Digests and suggestions come in later milestones. See [docs/design.md](docs/design.md) for the
+**Status: early prototype.** Milestones M0–M3 are in: sign in with your Miniflux account, a
+first-run setup that proposes a layer for each feed, Home, the reader with 👍/☹, dismissing with Undo
+(hover on desktop, swipe on mobile), the Stream, weekly Digests, blog pages, Curate, and the optional
+Talking about page. niceflux records what you read and skip, but doesn't suggest layer changes yet
+(M4), and doesn't work offline yet (M5). See [docs/design.md](docs/design.md) for the
 spec and its build plan (§6), and [docs/decisions/](docs/decisions/) for the decision log.
 
 ## Running it

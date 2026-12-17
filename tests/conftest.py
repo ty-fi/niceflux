@@ -102,6 +102,7 @@ class FakeMiniflux:
         self.other_users: dict[str, tuple[str, int]] = {}  # username -> (password, id)
         self.entries: dict[int, dict] = {}
         self.down = False
+        self.timezone = "UTC"
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content) if request.content else None
@@ -112,7 +113,7 @@ class FakeMiniflux:
         if path == "/v1/me":
             auth = request.headers.get("authorization")
             if auth is None:
-                return httpx.Response(200, json={"id": self.user_id, "username": self.username, "timezone": "UTC"})
+                return httpx.Response(200, json={"id": self.user_id, "username": self.username, "timezone": self.timezone})
             username, _, password = base64.b64decode(auth.split()[1]).decode().partition(":")
             if username == self.username and password == self.password:
                 return httpx.Response(200, json={"id": self.user_id, "username": username})
@@ -151,8 +152,9 @@ def make_app(miniflux):
     """make_app(fake, **settings) -> a started TestClient on https (the session cookie is Secure)."""
     clients = []
 
-    def make(fake: FakeMiniflux, **overrides) -> TestClient:
-        client = TestClient(create_app(app_settings(**overrides), miniflux_transport=fake.transport),
+    def make(fake: FakeMiniflux, http_transport=None, **overrides) -> TestClient:
+        client = TestClient(create_app(app_settings(**overrides), miniflux_transport=fake.transport,
+                                       http_transport=http_transport),
                             base_url="https://testserver")
         client.__enter__()
         clients.append(client)

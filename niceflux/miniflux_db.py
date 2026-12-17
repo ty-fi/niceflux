@@ -119,3 +119,30 @@ async def post_counts(pool: AsyncConnectionPool, user_id: int, recent_since: dat
         WHERE user_id = %s
         GROUP BY feed_id
     """, (recent_since, user_id))
+
+
+async def reads_since(pool: AsyncConnectionPool, user_id: int, since: datetime, bulk_min: int) -> list[dict]:
+    """Posts that became read after `since`, with whether each was part of a bulk read (007)."""
+    return await _fetch(pool, """
+        SELECT id, feed_id, changed_at,
+               count(*) OVER (PARTITION BY changed_at) >= %s AS bulk
+        FROM public.entries
+        WHERE user_id = %s AND status = 'read' AND changed_at > %s
+    """, (bulk_min, user_id, since))
+
+
+async def digest_weeks(pool: AsyncConnectionPool, user_id: int, feed_ids: list[int], tz: str,
+                       since: datetime) -> list[dict]:
+    """Post counts per (week, category). Weeks start on Sunday in `tz` (decision 018)."""
+    if not feed_ids:
+        return []
+    return await _fetch(pool, """
+        SELECT (date_trunc('week', (e.published_at AT TIME ZONE %s) + interval '1 day')
+                - interval '1 day')::date AS week,
+               f.category_id, c.title AS category_title, count(*) AS posts
+        FROM public.entries e
+        JOIN public.feeds f ON f.id = e.feed_id
+        JOIN public.categories c ON c.id = f.category_id
+        WHERE e.user_id = %s AND e.feed_id = ANY(%s::bigint[]) AND e.published_at >= %s
+        GROUP BY 1, 2, 3
+    """, (tz, user_id, list(feed_ids), since))

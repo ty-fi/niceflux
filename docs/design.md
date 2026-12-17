@@ -329,6 +329,7 @@ asyncio tasks in the same process (014):
 | Method & path | Purpose |
 |---|---|
 | `POST /login`, `POST /logout` | Sign in with Miniflux credentials, sign out (015) |
+| `GET /api/session` | Signed in? Plus what the app needs: `nextflux_url`, whether linkflux is set |
 | `POST /api/sessions/revoke` | Sign out everywhere |
 | `GET /api/home` | Faves blogs and their posts, Following, Stream line, digests card, top suggestion |
 | `GET /api/setup`, `POST /api/setup` | First run (020): the proposed layers with reasons; apply a list of `{feed_id, layer}` |
@@ -341,8 +342,8 @@ asyncio tasks in the same process (014):
 | `GET /api/curate` | All feeds with layer, category, last post, volume, recent reads, hidden flag |
 | `GET /api/posts/{entry_id}/content` | Cleaned HTML from Miniflux's API (§4.4) |
 | `POST /api/posts/read` | `{entry_ids}`. Marks read in Miniflux (after `BOUNCE_MS` or Open original) |
-| `POST /api/dismiss` | `{entry_ids}`. Marks read in Miniflux and logs a `dismiss` for each (sent after Undo closes) |
-| `PUT /api/posts/{entry_id}/rating` | `{rating: 1 \| -1 \| 0}` |
+| `POST /api/dismiss` | `{posts: [{id, feed_id}], source}`. Marks read in Miniflux in one call and logs a `dismiss` for each (sent after Undo closes) |
+| `PUT /api/posts/{entry_id}/rating` | `{rating: 1 \| -1 \| 0, feed_id}` |
 | `POST /api/events` | Batched events, sent with `navigator.sendBeacon` |
 | `GET /api/suggestions`, `POST /api/suggestions/{id}/{accept\|later\|never}` | Suggestions |
 | `GET /api/talking` | Proxy to linkflux when `LINKFLUX_URL` is set, else 404 |
