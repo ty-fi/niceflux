@@ -1,19 +1,28 @@
 # niceflux
 
-A calmer way to browse your [Miniflux](https://github.com/miniflux/v2) feeds: no unread counts, no
-firehose. Feeds sit in layers (Faves, Following, Background, Paused, plus a Stream for
-frequent posters) that you promote and demote, and
-niceflux suggests changes, with its reasons, for you to approve. It's an installable web app for
-desktop and mobile that runs as a sidecar next to Miniflux.
+A calmer way to browse your [Miniflux](https://github.com/miniflux/v2) feeds, inside
+[Nextflux](https://github.com/electh/nextflux): no unread counts, no firehose. Feeds sit in layers
+(Faves, Following, Background, Paused, plus a Stream for frequent posters) that you move up and down,
+and niceflux suggests changes, with its reasons, for you to approve. It runs in front of stock
+Nextflux and adds itself to Nextflux's own interface, on desktop and mobile. Switch it off and you
+have plain Nextflux.
 
 Inspired by Dynomight's [*Feed readers have colossal screaming design issues*](https://dynomight.net/feed-readers/).
 
-**Status: early prototype.** Milestones M0–M3 are in: sign in with your Miniflux account, a
-first-run setup that proposes a layer for each feed, Home, the reader with 👍/☹, dismissing with Undo
-(hover on desktop, swipe on mobile), the Stream, weekly Digests, blog pages, Curate, and the optional
-Talking about page. niceflux records what you read and skip, but doesn't suggest layer changes yet
-(M4), and doesn't work offline yet (M5). See [docs/design.md](docs/design.md) for the
-spec and its build plan (§6), and [docs/decisions/](docs/decisions/) for the decision log.
+**Status: prototype.** The Nextflux overlay (milestones O1–O4) is in:
+
+- **niceflux in Nextflux's sidebar.** Its floating bar switches **Home** (Faves posts as Nextflux
+  cards, Following one line per blog), **Digests** (weekly, per category) and **Stream**. Posts open
+  in Nextflux's reader. Right-click or long-press to dismiss, or swipe left on a phone, with Undo.
+- **In Nextflux's reader:** 👍/☹ in its toolbar, and the feed's layer by its name.
+- **On a feed's view:** a strip with the feed's layer and how you've been reading it.
+- **A settings window** (⚙ by niceflux in the sidebar): every feed and its layer, "propose layers
+  again" (it opens by itself the first time), sign out, and an off switch for the device.
+- **Sign-in is borrowed from Nextflux**, with niceflux's own form as a fallback.
+
+niceflux records what you read and skip, but doesn't suggest layer changes yet (M4). The earlier
+standalone app is archived as release `v0.1.0`. See [docs/design.md](docs/design.md) for the spec and
+build plan (§6), and [docs/decisions/](docs/decisions/) for the decision log.
 
 ## Running it
 
@@ -22,12 +31,18 @@ niceflux runs next to Miniflux and shares its Postgres, since it reads Miniflux'
 your own:
 
 1. Copy the `niceflux-db-init` and `niceflux` services into your compose file, and change the
-   service names `db` and `miniflux` in them to yours if they differ.
+   service names `db`, `miniflux` and `nextflux` in them to yours if they differ.
 2. In your `.env`, add `NICEFLUX_DB_PASSWORD` (letters and digits only) and
    `NICEFLUX_MINIFLUX_API_KEY` (Miniflux: Settings → API Keys). `niceflux-db-init` reads your
    Postgres superuser's password from the same variable the `db` service uses.
 3. Set `CLEANUP_ARCHIVE_READ_DAYS=180` on Miniflux so read posts are kept as long as unread ones.
-4. `docker compose up -d`, then open niceflux's `/healthz`.
+4. Point your reverse proxy's Nextflux hostname at niceflux's port instead of Nextflux's. It needs
+   HTTPS (the sign-in cookie is `Secure`).
+5. `docker compose up -d`, then open `/healthz` on that hostname. Then open Nextflux as usual: sign
+   in to Nextflux, and niceflux appears in its sidebar and opens its setup.
+
+To go back to plain Nextflux: turn niceflux off on a device (⚙ → Account), set
+`NICEFLUX_OVERLAY=off` for every device, or point the proxy straight at Nextflux again.
 
 `niceflux-db-init` runs on every `docker compose up` and exits. It creates niceflux's own database
 role if it's missing, keeps its password in step with `.env`, and lets it read only the four Miniflux
@@ -38,8 +53,8 @@ tables niceflux needs. It's safe to run any number of times. To set the role up 
 |---|---|---|
 | `DATABASE_URL` | required | Miniflux's Postgres, as the `niceflux` role |
 | `MINIFLUX_URL`, `MINIFLUX_API_KEY` | required | Miniflux's API (Settings → API Keys) |
-| `NEXTFLUX_URL` | unset | Nextflux's public URL, for "Open in Nextflux" links |
-| `LINKFLUX_URL` | unset | Enables the Talking about page |
+| `NEXTFLUX_UPSTREAM` | required | Where the Nextflux container answers, e.g. `http://nextflux:3000` |
+| `NICEFLUX_OVERLAY` | `on` | `off` serves plain Nextflux to every device |
 | `FAVES_RECENT_POSTS`, `FAVES_DAYS`, `STREAM_DAYS` | `3`, `7`, `2` | See design.md §5.8 |
 
 `/healthz` reports whether niceflux can reach the database and Miniflux, and whether Miniflux's

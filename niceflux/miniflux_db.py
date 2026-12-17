@@ -146,3 +146,28 @@ async def digest_weeks(pool: AsyncConnectionPool, user_id: int, feed_ids: list[i
         WHERE e.user_id = %s AND e.feed_id = ANY(%s::bigint[]) AND e.published_at >= %s
         GROUP BY 1, 2, 3
     """, (tz, user_id, list(feed_ids), since))
+
+
+async def post_cards(pool: AsyncConnectionPool, user_id: int, entry_ids: list[int]) -> dict[int, dict]:
+    """For Nextflux-style cards: a short text preview and the first https image of each post."""
+    if not entry_ids:
+        return {}
+    rows = await _fetch(pool, """
+        SELECT id,
+               left(regexp_replace(regexp_replace(left(coalesce(content, ''), 8000), '<[^>]*>', ' ', 'g'),
+                                   '\\s+', ' ', 'g'), 300) AS preview,
+               substring(coalesce(content, '') from '<img[^>]+src="(https://[^"]+)"') AS image
+        FROM public.entries
+        WHERE user_id = %s AND id = ANY(%s::bigint[])
+    """, (user_id, list(entry_ids)))
+    return {r["id"]: r for r in rows}
+
+
+async def entry_feed(pool: AsyncConnectionPool, user_id: int, entry_id: int) -> dict | None:
+    """Which feed a post belongs to, and the feed's title."""
+    rows = await _fetch(pool, """
+        SELECT e.id, e.feed_id, f.title AS feed_title, e.status::text AS status
+        FROM public.entries e JOIN public.feeds f ON f.id = e.feed_id
+        WHERE e.user_id = %s AND e.id = %s
+    """, (user_id, entry_id))
+    return rows[0] if rows else None

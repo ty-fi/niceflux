@@ -1,9 +1,11 @@
-"""The web app: startup, background jobs and HTTP routes."""
+"""The web app: niceflux's API and overlay under /niceflux/, and a pass-through proxy to Nextflux for
+everything else, adding the overlay's script to Nextflux's page (decisions 021, 028)."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -12,25 +14,30 @@ from importlib import resources
 
 import httpx
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel
+from starlette.background import BackgroundTask
 
 from . import __version__, auth, db, miniflux_db, setup, signals, views
 from .config import Settings
-from .content import reader_post
 from .db import LAYERS
 from .home import build_home
-from .layers import UnknownFeed, set_layer
+from .layers import UnknownFeed, feed_layers, set_layer
 from .miniflux_api import MinifluxClient
 from .reads import READ_POLL_MINUTES, poll_reads
 from .sync import FEED_SYNC_MINUTES, sync_feeds
 
 log = logging.getLogger("niceflux")
 
+PREFIX = "/niceflux"
 RETRY_SECONDS = 60          # after a failed sync (Miniflux down, say), try again sooner than usual
 REFRESH_MIN_SECONDS = 60    # a manual sync asks Miniflux to fetch at most once a minute (019)
 STATIC = resources.files("niceflux").joinpath("static")
+OVERLAY_TAGS = (f'<link rel="stylesheet" href="{PREFIX}/overlay.css">'
+                f'<script type="module" src="{PREFIX}/overlay.js"></script>')
+# Headers that describe one hop, not the resource; never passed through the proxy.
+HOP_HEADERS = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer",
+               "trailers", "transfer-encoding", "upgrade", "host", "content-length"}
 
 
 @dataclass
@@ -127,9 +134,20 @@ async def sync_forever(pool, client: MinifluxClient, runtime: Runtime, lock: asy
         await asyncio.sleep(delay)
 
 
+def inject_overlay(html: str) -> str:
+    """Add the overlay's stylesheet and script to Nextflux's page, once."""
+    if f"{PREFIX}/overlay.js" in html:
+        return html
+    match = re.search(r"</head>", html, flags=re.IGNORECASE)
+    if match:
+        return html[:match.start()] + OVERLAY_TAGS + html[match.start():]
+    return OVERLAY_TAGS + html
+
+
 class Login(BaseModel):
-    username: str
-    password: str
+    username: str | None = None
+    password: str | None = None
+    token: str | None = None
 
 
 class LayerChange(BaseModel):
@@ -143,10 +161,6 @@ class SetupAssignment(BaseModel):
 
 class SetupApply(BaseModel):
     feeds: list[SetupAssignment]
-
-
-class EntryIds(BaseModel):
-    entry_ids: list[int]
 
 
 class PostRef(BaseModel):
@@ -177,6 +191,7 @@ class Events(BaseModel):
 
 
 def create_app(settings: Settings | None = None, *, miniflux_transport=None, http_transport=None) -> FastAPI:
+    """`http_transport` replaces the network for requests to Nextflux (tests)."""
     settings = settings or Settings.from_env()
 
     @asynccontextmanager
@@ -188,8 +203,8 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
         app.state.runtime = Runtime()
         app.state.sync_lock = asyncio.Lock()
         app.state.login_limiter = auth.LoginLimiter()
-        app.state.http = httpx.AsyncClient(timeout=10, transport=http_transport,
-                                           headers={"User-Agent": "niceflux"})
+        app.state.upstream = httpx.AsyncClient(timeout=httpx.Timeout(30, connect=5), transport=http_transport,
+                                               follow_redirects=False)
         tasks = [
             asyncio.create_task(sync_forever(app.state.pool, app.state.miniflux, app.state.runtime,
                                              app.state.sync_lock)),
@@ -201,60 +216,14 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
-            await app.state.http.aclose()
+            await app.state.upstream.aclose()
             await app.state.miniflux.aclose()
             await app.state.pool.close()
 
-    app = FastAPI(title="niceflux", version=__version__, lifespan=lifespan)
-    app_html = STATIC.joinpath("app.html").read_text()
+    app = FastAPI(title="niceflux", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None,
+                  openapi_url=None)
 
-    # ---- public: the app shell, its files, sign-in and health ----
-
-    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-    async def index():
-        return HTMLResponse(app_html, headers={"Cache-Control": "no-cache"})
-
-    @app.get("/sw.js", include_in_schema=False)
-    async def service_worker():
-        # Served from the root so its scope covers the whole app (design.md §5.5).
-        return FileResponse(str(STATIC.joinpath("sw.js")), media_type="text/javascript",
-                            headers={"Cache-Control": "no-cache"})
-
-    @app.get("/manifest.webmanifest", include_in_schema=False)
-    async def manifest():
-        return FileResponse(str(STATIC.joinpath("manifest.webmanifest")),
-                            media_type="application/manifest+json")
-
-    app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
-
-    @app.post("/login")
-    async def login(body: Login, request: Request, response: Response):
-        limiter: auth.LoginLimiter = request.app.state.login_limiter
-        client_key = request.client.host if request.client else "unknown"
-        if limiter.blocked(client_key):
-            raise HTTPException(429, "Too many failed sign-ins. Wait a minute and try again.")
-        miniflux: MinifluxClient = request.app.state.miniflux
-        try:
-            user = await miniflux.check_login(body.username, body.password)
-            owner_id = request.app.state.runtime.user_id or (await miniflux.me())["id"]
-        except httpx.HTTPError as exc:
-            raise HTTPException(502, f"Couldn't reach Miniflux: {type(exc).__name__}")
-        if user is None:
-            limiter.failed(client_key)
-            raise HTTPException(401, "Miniflux didn't accept that username and password.")
-        if user["id"] != owner_id:
-            limiter.failed(client_key)
-            raise HTTPException(403, "This niceflux belongs to a different Miniflux user.")
-        token = await auth.create_session(request.app.state.pool)
-        response.set_cookie(auth.COOKIE, token, max_age=auth.SESSION_DAYS * 86400, path="/",
-                            httponly=True, secure=True, samesite="lax")
-        return {"ok": True}
-
-    @app.post("/logout")
-    async def logout(request: Request, response: Response):
-        await auth.end_session(request.app.state.pool, request.cookies.get(auth.COOKIE))
-        response.delete_cookie(auth.COOKIE, path="/")
-        return {"ok": True}
+    # ---- public: health, the overlay's files, configuration, sign-in ----
 
     @app.get("/healthz")
     async def healthz(request: Request):
@@ -265,11 +234,21 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
             database_ok = True
         except Exception:
             database_ok = False
+        nextflux_ok = None
+        if settings.nextflux_upstream:
+            try:
+                resp = await request.app.state.upstream.get(settings.nextflux_upstream + "/", timeout=5)
+                nextflux_ok = resp.status_code < 500
+            except httpx.HTTPError:
+                nextflux_ok = False
+        healthy = database_ok and runtime.miniflux_ok and not runtime.schema_error and nextflux_ok is not False
         body = {
-            "status": "ok" if database_ok and runtime.miniflux_ok and not runtime.schema_error else "degraded",
+            "status": "ok" if healthy else "degraded",
             "version": __version__,
             "database": database_ok,
             "miniflux": {"ok": runtime.miniflux_ok, "error": runtime.miniflux_error},
+            "nextflux": {"ok": nextflux_ok, "upstream": settings.nextflux_upstream},
+            "overlay": settings.overlay,
             "schema": {
                 "version": runtime.schema_version,
                 "supported": runtime.schema_supported,
@@ -277,12 +256,59 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
             },
             "last_sync": runtime.last_sync.isoformat() if runtime.last_sync else None,
         }
-        # Only a dead database fails the container healthcheck; Miniflux trouble is reported, not fatal.
+        # Only a dead database fails the container healthcheck; the rest is reported, not fatal.
         return JSONResponse(body, status_code=200 if database_ok else 503)
 
-    # ---- the app's API: needs a session ----
+    def static_file(name: str, media_type: str):
+        async def serve():
+            return FileResponse(str(STATIC.joinpath(name)), media_type=media_type,
+                                headers={"Cache-Control": "no-cache"})
+        return serve
 
-    api = APIRouter(prefix="/api", dependencies=[Depends(auth.require_session)])
+    app.get(f"{PREFIX}/overlay.js", include_in_schema=False)(static_file("overlay.js", "text/javascript"))
+    app.get(f"{PREFIX}/overlay.css", include_in_schema=False)(static_file("overlay.css", "text/css"))
+
+    @app.get(f"{PREFIX}/config")
+    async def config():
+        """Whether the overlay should run. Checked by the overlay itself, so a cached Nextflux page
+        that still carries the script obeys NICEFLUX_OVERLAY=off too."""
+        return {"overlay": settings.overlay, "version": __version__}
+
+    @app.post(f"{PREFIX}/login")
+    async def login(body: Login, request: Request, response: Response):
+        """Sign in with Miniflux credentials: a username and password, or an API token (015, 026)."""
+        limiter: auth.LoginLimiter = request.app.state.login_limiter
+        client_key = request.client.host if request.client else "unknown"
+        if limiter.blocked(client_key):
+            raise HTTPException(429, "Too many failed sign-ins. Wait a minute and try again.")
+        if not body.token and not (body.username and body.password):
+            raise HTTPException(422, "Send a username and password, or an API token.")
+        miniflux: MinifluxClient = request.app.state.miniflux
+        try:
+            user = await miniflux.check_login(body.username, body.password, token=body.token)
+            owner_id = request.app.state.runtime.user_id or (await miniflux.me())["id"]
+        except httpx.HTTPError as exc:
+            raise HTTPException(502, f"Couldn't reach Miniflux: {type(exc).__name__}")
+        if user is None:
+            limiter.failed(client_key)
+            raise HTTPException(401, "Miniflux didn't accept those credentials.")
+        if user["id"] != owner_id:
+            limiter.failed(client_key)
+            raise HTTPException(403, "This niceflux belongs to a different Miniflux user.")
+        token = await auth.create_session(request.app.state.pool)
+        response.set_cookie(auth.COOKIE, token, max_age=auth.SESSION_DAYS * 86400, path=PREFIX,
+                            httponly=True, secure=True, samesite="lax")
+        return {"ok": True}
+
+    @app.post(f"{PREFIX}/logout")
+    async def logout(request: Request, response: Response):
+        await auth.end_session(request.app.state.pool, request.cookies.get(auth.COOKIE))
+        response.delete_cookie(auth.COOKIE, path=PREFIX)
+        return {"ok": True}
+
+    # ---- the API: needs a session ----
+
+    api = APIRouter(prefix=f"{PREFIX}/api", dependencies=[Depends(auth.require_session)])
 
     def user_id(request: Request) -> int:
         runtime: Runtime = request.app.state.runtime
@@ -306,8 +332,7 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
 
     @api.get("/session")
     async def session(request: Request):
-        """Signed in; plus what the app needs to know about this install."""
-        return {"ok": True, "nextflux_url": settings.nextflux_url, "linkflux": bool(settings.linkflux_url)}
+        return {"ok": True}
 
     @api.get("/home")
     async def home(request: Request):
@@ -316,86 +341,9 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
         runtime: Runtime = request.app.state.runtime
         body = await build_home(pool, settings, uid)
         body["needs_setup"] = await setup.needs_setup(pool)
-        body["stream"] = await views.stream_line(pool, uid)
-        weeks = (await views.digests(pool, uid, runtime.timezone))["weeks"]
-        body["digests"] = [w for w in weeks if w["label"] in ("This week", "Last week")]
         body["synced_at"] = runtime.last_sync.isoformat() if runtime.last_sync else None
-        body["linkflux"] = bool(settings.linkflux_url)
+        body["suggestion"] = None  # suggestions arrive in M4
         return body
-
-    @api.get("/setup")
-    async def get_setup(request: Request):
-        uid = await ensure_synced(request)
-        return await setup.proposals(request.app.state.pool, uid)
-
-    @api.post("/setup")
-    async def post_setup(body: SetupApply, request: Request):
-        uid = await ensure_synced(request)
-        for item in body.feeds:
-            if item.layer not in LAYERS:
-                raise HTTPException(422, f"unknown layer {item.layer!r}")
-        return await setup.apply(request.app.state.pool, request.app.state.miniflux, uid,
-                                 {item.feed_id: item.layer for item in body.feeds})
-
-    @api.get("/posts/{entry_id}/content")
-    async def post_content(entry_id: int, request: Request):
-        try:
-            entry = await request.app.state.miniflux.entry(entry_id)
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code == 404:
-                raise HTTPException(404, "Miniflux doesn't have that post anymore.")
-            raise HTTPException(502, f"Miniflux answered {exc.response.status_code}")
-        except httpx.HTTPError as exc:
-            raise HTTPException(502, f"Couldn't reach Miniflux: {type(exc).__name__}")
-        post = reader_post(entry, settings.nextflux_url)
-        state = (await signals.post_states(request.app.state.pool, [entry_id])).get(entry_id) or {}
-        post["rating"] = state.get("rating")
-        return post
-
-    @api.post("/posts/read")
-    async def posts_read(body: EntryIds, request: Request):
-        """Mark posts read in Miniflux: sent after BOUNCE_MS in the reader, or on Open original (006).
-        The app sends one post per call, so Miniflux records them as one-at-a-time reads (007)."""
-        try:
-            await request.app.state.miniflux.mark_read(body.entry_ids)
-        except httpx.HTTPError as exc:
-            raise HTTPException(502, f"Couldn't mark read in Miniflux: {type(exc).__name__}")
-        return {"ok": True}
-
-    @api.put("/feeds/{feed_id}/layer")
-    async def put_layer(feed_id: int, body: LayerChange, request: Request):
-        if body.layer not in LAYERS:
-            raise HTTPException(422, f"unknown layer {body.layer!r}")
-        try:
-            previous = await set_layer(request.app.state.pool, request.app.state.miniflux, feed_id, body.layer)
-        except UnknownFeed:
-            raise HTTPException(404, "no such feed")
-        except httpx.HTTPError as exc:
-            raise HTTPException(502, f"Couldn't update the feed in Miniflux: {type(exc).__name__}")
-        return {"feed_id": feed_id, "layer": body.layer, "previous": previous}
-
-    @api.post("/dismiss")
-    async def dismiss(body: Dismiss, request: Request):
-        """Sent after the Undo toast closes (decision 011)."""
-        try:
-            await signals.dismiss(request.app.state.pool, request.app.state.miniflux,
-                                  [p.model_dump() for p in body.posts], body.source)
-        except httpx.HTTPError as exc:
-            raise HTTPException(502, f"Couldn't mark read in Miniflux: {type(exc).__name__}")
-        return {"ok": True}
-
-    @api.put("/posts/{entry_id}/rating")
-    async def put_rating(entry_id: int, body: Rating, request: Request):
-        if body.rating not in (1, 0, -1):
-            raise HTTPException(422, "rating is 1, 0 or -1")
-        await signals.rate(request.app.state.pool, entry_id, body.feed_id, body.rating)
-        return {"entry_id": entry_id, "rating": body.rating or None}
-
-    @api.post("/events")
-    async def events(body: Events, request: Request):
-        """Batched events from the app, often sent with navigator.sendBeacon (decision 010)."""
-        stored = await signals.record_events(request.app.state.pool, [e.model_dump() for e in body.events])
-        return {"stored": stored}
 
     @api.get("/stream")
     async def get_stream(request: Request):
@@ -416,17 +364,33 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
             raise HTTPException(404, "no such category")
         return body
 
-    @api.get("/blogs/{feed_id}")
-    async def get_blog(feed_id: int, request: Request):
+    @api.get("/feeds/{feed_id}")
+    async def get_feed(feed_id: int, request: Request):
+        """One feed's layer and reading record: the feed strip (023) and the reader's chip (025)."""
         uid = await ensure_synced(request)
         body = await views.blog(request.app.state.pool, uid, feed_id)
         if body is None:
             raise HTTPException(404, "no such feed")
+        posts = body.pop("posts")
+        body["squares"] = [p["how"] if p["read"] else "unread" for p in posts[:views.CURATE_RECENT_POSTS]]
+        body["suggestion"] = None  # suggestions arrive in M4
         return body
+
+    @api.put("/feeds/{feed_id}/layer")
+    async def put_layer(feed_id: int, body: LayerChange, request: Request):
+        if body.layer not in LAYERS:
+            raise HTTPException(422, f"unknown layer {body.layer!r}")
+        try:
+            previous = await set_layer(request.app.state.pool, request.app.state.miniflux, feed_id, body.layer)
+        except UnknownFeed:
+            raise HTTPException(404, "no such feed")
+        except httpx.HTTPError as exc:
+            raise HTTPException(502, f"Couldn't update the feed in Miniflux: {type(exc).__name__}")
+        return {"feed_id": feed_id, "layer": body.layer, "previous": previous}
 
     @api.delete("/feeds/{feed_id}")
     async def unsubscribe(feed_id: int, request: Request):
-        """Unsubscribe in Miniflux, which also deletes the feed's posts. The app confirms first."""
+        """Unsubscribe in Miniflux, which also deletes the feed's posts. The overlay confirms first."""
         try:
             await request.app.state.miniflux.delete_feed(feed_id)
         except httpx.HTTPStatusError as exc:
@@ -437,22 +401,58 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
             await run_sync(request.app.state.pool, request.app.state.miniflux, request.app.state.runtime)
         return {"ok": True}
 
-    @api.get("/talking")
-    async def talking(request: Request, days: int = 7):
-        """linkflux's ranked links, when LINKFLUX_URL is set (design.md §4.9)."""
-        if not settings.linkflux_url:
-            raise HTTPException(404, "LINKFLUX_URL isn't set")
+    @api.get("/curate")
+    async def curate(request: Request):
+        uid = await ensure_synced(request)
+        return await views.curate(request.app.state.pool, uid)
+
+    @api.get("/setup")
+    async def get_setup(request: Request):
+        uid = await ensure_synced(request)
+        return await setup.proposals(request.app.state.pool, uid)
+
+    @api.post("/setup")
+    async def post_setup(body: SetupApply, request: Request):
+        uid = await ensure_synced(request)
+        for item in body.feeds:
+            if item.layer not in LAYERS:
+                raise HTTPException(422, f"unknown layer {item.layer!r}")
+        return await setup.apply(request.app.state.pool, request.app.state.miniflux, uid,
+                                 {item.feed_id: item.layer for item in body.feeds})
+
+    @api.get("/posts/{entry_id}")
+    async def get_post(entry_id: int, request: Request):
+        """What the reader controls need for one post (025): its feed, the feed's layer, the rating."""
+        uid = await ensure_synced(request)
+        post = await miniflux_db.entry_feed(request.app.state.pool, uid, entry_id)
+        if post is None:
+            raise HTTPException(404, "Miniflux doesn't have that post.")
+        layers = await feed_layers(request.app.state.pool)
+        state = (await signals.post_states(request.app.state.pool, [entry_id])).get(entry_id) or {}
+        return {"id": entry_id, "feed_id": post["feed_id"], "feed_title": post["feed_title"],
+                "layer": layers.get(post["feed_id"], "following"), "rating": state.get("rating")}
+
+    @api.put("/posts/{entry_id}/rating")
+    async def put_rating(entry_id: int, body: Rating, request: Request):
+        if body.rating not in (1, 0, -1):
+            raise HTTPException(422, "rating is 1, 0 or -1")
+        await signals.rate(request.app.state.pool, entry_id, body.feed_id, body.rating)
+        return {"entry_id": entry_id, "rating": body.rating or None}
+
+    @api.post("/dismiss")
+    async def dismiss(body: Dismiss, request: Request):
+        """Sent after the Undo toast closes (decisions 011, 029)."""
         try:
-            resp = await request.app.state.http.get(f"{settings.linkflux_url}/api/links",
-                                                    params={"days": days, "limit": 50})
-            resp.raise_for_status()
+            await signals.dismiss(request.app.state.pool, request.app.state.miniflux,
+                                  [p.model_dump() for p in body.posts], body.source)
         except httpx.HTTPError as exc:
-            raise HTTPException(502, f"Couldn't reach linkflux: {type(exc).__name__}")
-        return {"links": [{
-            "url": link.get("url"), "title": link.get("title") or link.get("url"), "domain": link.get("domain"),
-            "feeds": link.get("feeds"), "feed_titles": link.get("feed_titles") or [],
-            "last_seen": link.get("last_seen"),
-        } for link in resp.json()]}
+            raise HTTPException(502, f"Couldn't mark read in Miniflux: {type(exc).__name__}")
+        return {"ok": True}
+
+    @api.post("/events")
+    async def events(body: Events, request: Request):
+        stored = await signals.record_events(request.app.state.pool, [e.model_dump() for e in body.events])
+        return {"stored": stored}
 
     @api.post("/sync")
     async def manual_sync(request: Request):
@@ -473,17 +473,63 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
                 raise HTTPException(502, f"Sync failed: {type(exc).__name__}")
         return {"refreshed": refreshed, "synced_at": runtime.last_sync.isoformat()}
 
-    @api.get("/curate")
-    async def curate(request: Request):
-        uid = await ensure_synced(request)
-        return await views.curate(request.app.state.pool, uid)
-
     @api.post("/sessions/revoke")
     async def revoke_sessions(request: Request, response: Response):
         """Sign out everywhere (decision 015)."""
         await auth.end_all_sessions(request.app.state.pool)
-        response.delete_cookie(auth.COOKIE, path="/")
+        response.delete_cookie(auth.COOKIE, path=PREFIX)
         return {"ok": True}
 
     app.include_router(api)
+
+    # ---- everything else: Nextflux, passed through (028) ----
+
+    @app.api_route(f"{PREFIX}/{{rest:path}}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"],
+                   include_in_schema=False)
+    async def niceflux_not_found(rest: str):
+        raise HTTPException(404, "Not found")
+
+    @app.api_route("/{path:path}", methods=["GET", "HEAD", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+                   include_in_schema=False)
+    async def nextflux(path: str, request: Request):
+        upstream = settings.nextflux_upstream
+        if not upstream:
+            return PlainTextResponse(
+                "niceflux is running, but NEXTFLUX_UPSTREAM isn't set, so there's no Nextflux to show. "
+                "See /healthz.", status_code=503)
+        url = f"{upstream}/{path}"
+        if request.url.query:
+            url += "?" + request.url.query
+        headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_HEADERS}
+        # The page itself must arrive uncompressed so the script can be added; other files stream as-is.
+        if settings.overlay and request.method == "GET":
+            headers["accept-encoding"] = "identity"
+        client: httpx.AsyncClient = request.app.state.upstream
+        try:
+            req = client.build_request(request.method, url, headers=headers, content=await request.body())
+            resp = await client.send(req, stream=True)
+        except httpx.HTTPError as exc:
+            log.warning("Nextflux unreachable at %s: %s", upstream, exc)
+            return PlainTextResponse(f"niceflux couldn't reach Nextflux ({type(exc).__name__}).", status_code=502)
+
+        out_headers = {k: v for k, v in resp.headers.items() if k.lower() not in HOP_HEADERS}
+        is_page = (resp.headers.get("content-type", "").startswith("text/html") and resp.status_code == 200
+                   and not resp.headers.get("content-encoding"))
+        if settings.overlay and is_page and request.method == "GET":
+            body = await resp.aread()
+            await resp.aclose()
+            html = inject_overlay(body.decode(resp.encoding or "utf-8", errors="replace"))
+            for name in ("etag", "last-modified"):
+                out_headers.pop(name, None)
+            out_headers["cache-control"] = "no-cache"
+            return Response(html.encode("utf-8"), status_code=resp.status_code, headers=out_headers,
+                            media_type="text/html; charset=utf-8")
+        try:
+            body = resp.content  # already in memory (small or mocked responses): send it as is
+        except httpx.ResponseNotRead:
+            return StreamingResponse(resp.aiter_raw(), status_code=resp.status_code, headers=out_headers,
+                                     background=BackgroundTask(resp.aclose))
+        await resp.aclose()
+        return Response(body, status_code=resp.status_code, headers=out_headers)
+
     return app

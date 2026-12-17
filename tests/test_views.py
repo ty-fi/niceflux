@@ -2,8 +2,6 @@
 
 from datetime import date, datetime, timezone
 
-import httpx
-
 from niceflux import views
 from niceflux.sync import sync_feeds
 
@@ -27,11 +25,10 @@ def test_stream_shows_recent_posts_from_stream_feeds(miniflux, make_app):
     sign_in(client)
     set_layer(miniflux, wire, "stream")
 
-    data = client.get("/api/stream").json()
+    data = client.get("/niceflux/api/stream").json()
     assert [(p["title"], p["read"], p["feed_title"]) for p in data["posts"]] == [
         ("fresh", False, "Wire Desk"), ("read one", True, "Wire Desk")]
     assert data["posts"][0]["id"] == fresh
-    assert client.get("/api/home").json()["stream"]["latest_at"]
 
 
 async def test_digest_weeks_run_sunday_to_saturday_in_the_users_timezone(pool, miniflux):
@@ -82,15 +79,14 @@ def test_digest_endpoints(miniflux, make_app):
     client = make_app(fake)
     sign_in(client)
 
-    weeks = client.get("/api/digests").json()["weeks"]
+    weeks = client.get("/niceflux/api/digests").json()["weeks"]
     assert weeks[0]["label"] == "This week"
-    assert client.get("/api/home").json()["digests"][0]["categories"][0]["title"] == "Science"
-    digest = client.get(f"/api/digests/{cat}?week={weeks[0]['week']}").json()
+    digest = client.get(f"/niceflux/api/digests/{cat}?week={weeks[0]['week']}").json()
     assert digest["blogs"][0]["title"] == "Petri Notes"
-    assert client.get("/api/digests/999").status_code == 404
+    assert client.get("/niceflux/api/digests/999").status_code == 404
 
 
-def test_blog_page_counts_how_posts_were_read(miniflux, make_app):
+def test_feed_strip_counts_how_posts_were_read(miniflux, make_app):
     me = miniflux.user()
     feed = miniflux.feed(me, miniflux.category(me), "Halfway Proof")
     read = miniflux.entry(me, feed, status="read", published=ago(days=1))
@@ -104,11 +100,12 @@ def test_blog_page_counts_how_posts_were_read(miniflux, make_app):
     miniflux.conn.execute("INSERT INTO niceflux.post_state (entry_id, feed_id, dismissed_at) VALUES (%s, %s, now())",
                           (dismissed, feed))
 
-    blog = client.get(f"/api/blogs/{feed}").json()
-    assert blog["stats"] == {"posts": 6, "read": 1, "bulk": 3, "dismissed": 1, "recent": 6, "recent_read": 1}
-    assert [p["how"] for p in blog["posts"]] == ["read", "bulk", "bulk", "bulk", "dismissed", "unread"]
-    assert blog["posts"][0]["id"] == read
-    assert client.get("/api/blogs/999").status_code == 404
+    strip = client.get(f"/niceflux/api/feeds/{feed}").json()
+    assert strip["stats"] == {"posts": 6, "read": 1, "bulk": 3, "dismissed": 1, "recent": 6, "recent_read": 1}
+    assert strip["squares"] == ["read", "bulk", "bulk", "bulk", "dismissed", "unread"]  # newest first
+    assert strip["layer"] == "following" and strip["title"] == "Halfway Proof" and "posts" not in strip
+    assert client.get("/niceflux/api/feeds/999").status_code == 404
+    assert read
 
 
 def test_curate_numbers_and_unsubscribe(miniflux, make_app):
@@ -122,35 +119,12 @@ def test_curate_numbers_and_unsubscribe(miniflux, make_app):
     client = make_app(fake)
     sign_in(client)
 
-    row = next(f for f in client.get("/api/curate").json()["feeds"] if f["feed_id"] == feed)
+    row = next(f for f in client.get("/niceflux/api/curate").json()["feeds"] if f["feed_id"] == feed)
     assert (row["posts_30d"], row["recent"], row["recent_read"]) == (1, 2, 1)
 
     miniflux.delete_feed(other)  # what Miniflux does when the DELETE arrives
-    assert client.delete(f"/api/feeds/{other}").status_code == 200
+    assert client.delete(f"/niceflux/api/feeds/{other}").status_code == 200
     assert ("DELETE", f"/v1/feeds/{other}", None) in fake.writes()
     gone = miniflux.conn.execute("SELECT gone_at IS NOT NULL FROM niceflux.feeds WHERE miniflux_feed_id = %s",
                                  (other,)).fetchone()
     assert gone == (True,)
-
-
-def test_talking_about_proxies_linkflux(miniflux, make_app):
-    calls = []
-
-    def linkflux(request: httpx.Request) -> httpx.Response:
-        calls.append(str(request.url))
-        return httpx.Response(200, json=[{"url": "https://x.example/a", "title": None, "domain": "x.example",
-                                          "feeds": 3, "feed_titles": ["A", "B", "C"], "last_seen": "2026-12-16"}])
-
-    me = miniflux.user()
-    client = make_app(FakeMiniflux(me), http_transport=httpx.MockTransport(linkflux),
-                      linkflux_url="http://linkflux:8000")
-    sign_in(client)
-    assert client.get("/api/session").json()["linkflux"] is True
-
-    links = client.get("/api/talking").json()["links"]
-    assert links[0]["title"] == "https://x.example/a" and links[0]["feeds"] == 3
-    assert calls[0].startswith("http://linkflux:8000/api/links?days=7")
-
-    plain = make_app(FakeMiniflux(me))
-    sign_in(plain)
-    assert plain.get("/api/talking").status_code == 404

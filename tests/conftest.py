@@ -103,6 +103,7 @@ class FakeMiniflux:
         self.entries: dict[int, dict] = {}
         self.down = False
         self.timezone = "UTC"
+        self.tokens: dict[str, int] = {}  # extra API tokens -> user id (sign-in with a token, 026)
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content) if request.content else None
@@ -112,6 +113,11 @@ class FakeMiniflux:
         path = request.url.path
         if path == "/v1/me":
             auth = request.headers.get("authorization")
+            token = request.headers.get("x-auth-token")
+            if token and token != "key":
+                if token in self.tokens:
+                    return httpx.Response(200, json={"id": self.tokens[token], "username": "x"})
+                return httpx.Response(401, json={"error_message": "Access Unauthorized"})
             if auth is None:
                 return httpx.Response(200, json={"id": self.user_id, "username": self.username, "timezone": self.timezone})
             username, _, password = base64.b64decode(auth.split()[1]).decode().partition(":")
@@ -167,4 +173,4 @@ def make_app(miniflux):
 
 
 def sign_in(client: TestClient, username: str = "me", password: str = "right"):
-    return client.post("/login", json={"username": username, "password": password})
+    return client.post("/niceflux/login", json={"username": username, "password": password})

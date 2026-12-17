@@ -1,0 +1,1021 @@
+// niceflux overlay: adds niceflux to stock Nextflux (decisions 021–029). Plain JavaScript, no build
+// step (014). It only ever adds elements next to Nextflux's own, and stays out of the way (pauses)
+// if the parts of Nextflux's page it relies on aren't there.
+//
+//   O1  boot, server/device switches, self-pause, borrowed sign-in (026, 028)
+//   O2  the sidebar item, the panel over Nextflux's article column: Home, Digests, Stream (024),
+//       dismissing with a menu, swipe and Undo (029)
+//   O3  reader controls (025) and the feed strip (023)
+//   O4  the settings window: Feeds, Setup, Account (027)
+"use strict";
+
+const NF = "/niceflux";
+const API = `${NF}/api`;
+const OFF_KEY = "niceflux:off";
+const MODE_KEY = "niceflux:mode";
+const UNDO_MS = 5000;
+const LONG_PRESS_MS = 500;
+const SWIPE_DISMISS_PX = 90;
+const SYNC_WAIT_MS = 10000;
+const LANDMARK_WAIT_MS = 15000;
+const LAYERS = [["faves", "Faves"], ["following", "Following"], ["background", "Background"], ["stream", "Stream"]];
+const LAYER_NAMES = { faves: "Faves", following: "Following", background: "Background", stream: "Stream", paused: "Paused" };
+
+const state = {
+  signedIn: false,
+  mode: null,            // null, or the niceflux view shown over Nextflux's column: home | digests | digest:<cat>:<week> | stream
+  data: {},              // last response per view
+  pending: new Map(),    // dismisses waiting for Undo
+  postMeta: new Map(),   // entry id -> {feed_id, layer, rating, feed_title}
+  paused: false,
+  stripOpen: false,
+  lastPath: location.pathname,
+};
+
+// ---------------------------------------------------------------- helpers
+
+function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
+    else if (key === "class") el.className = value;
+    else if (key === "html") el.innerHTML = value;
+    else el.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of children.flat(Infinity)) {
+    if (child === null || child === undefined || child === false) continue;
+    el.append(child instanceof Node ? child : document.createTextNode(String(child)));
+  }
+  return el;
+}
+
+function fill(el, ...children) {
+  el.replaceChildren(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+}
+
+const ICONS = {
+  layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  sync: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
+  panel: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>',
+  up: '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>',
+  frown: '<circle cx="12" cy="12" r="10"/><path d="M16 16s-1.5-2-4-2-4 2-4 2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  rss: '<path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/>',
+  home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  digest: '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>',
+  stream: '<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+};
+
+function icon(name, cls = "size-4") {
+  return h("span", {
+    class: "nf-icon",
+    html: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${cls}">${ICONS[name]}</svg>`,
+  });
+}
+
+// Nextflux shows ages like "2 hours", "a day".
+function ago(iso) {
+  if (!iso) return "";
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  const units = [[60, "a minute", "minutes", 60], [3600, "an hour", "hours", 3600], [86400, "a day", "days", 86400],
+    [2592000, "a month", "months", 2592000], [31536000, "a year", "years", 31536000]];
+  if (s < 45) return "just now";
+  let label = "";
+  for (const [limit, one, many, size] of units) {
+    const n = Math.round(s / size);
+    if (s >= limit * 0.75 || label === "") label = n <= 1 ? one : `${n} ${many}`;
+  }
+  return label;
+}
+
+function shortAgo(iso) {
+  const minutes = Math.max(0, (Date.now() - new Date(iso).getTime()) / 60000);
+  if (minutes < 60) return `${Math.max(1, Math.floor(minutes))}m`;
+  if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
+  if (minutes < 20160) return `${Math.floor(minutes / 1440)}d`;
+  return `${Math.floor(minutes / 10080)}w`;
+}
+
+const isPhone = () => !document.querySelector("#feeds");
+
+class SignedOut extends Error {}
+
+async function api(path, { method = "GET", body } = {}) {
+  const resp = await fetch(API + path, {
+    method,
+    credentials: "same-origin",
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (resp.status === 401) {
+    state.signedIn = false;
+    throw new SignedOut();
+  }
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) throw new Error(data.detail || `${resp.status}`);
+  return data;
+}
+
+function report(error) {
+  if (error instanceof SignedOut) { renderPanel(); return; }
+  console.warn("niceflux:", error);
+  toast(error.message || String(error));
+}
+
+let toastTimer = null;
+function toast(message, action = null, ms = 4000) {
+  let el = document.querySelector(".nf-toast");
+  if (!el) { el = h("div", { class: "nf-toast", role: "status" }); document.body.append(el); }
+  fill(el, h("span", {}, message),
+    action ? h("button", { class: "nf-toast-action", onclick: () => { el.hidden = true; action.run(); } }, action.label) : null);
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, ms);
+}
+
+// ---------------------------------------------------------------- O1: boot, switches, sign-in
+
+function nextfluxAccount() {
+  try {
+    const store = JSON.parse(localStorage.getItem("accounts:v1") || "{}");
+    return (store.accounts || []).find((a) => a.id === store.activeAccountId) || null;
+  } catch {
+    return null;
+  }
+}
+
+async function signIn(credentials) {
+  const resp = await fetch(`${NF}/login`, {
+    method: "POST", credentials: "same-origin",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify(credentials),
+  });
+  if (!resp.ok) {
+    const data = await resp.json().catch(() => ({}));
+    throw new Error(data.detail || `Sign-in failed (${resp.status})`);
+  }
+  state.signedIn = true;
+}
+
+// Borrow Nextflux's sign-in (026): its stored Miniflux account, sent to niceflux once.
+async function ensureSession() {
+  try {
+    const resp = await fetch(`${API}/session`, { credentials: "same-origin" });
+    if (resp.ok) { state.signedIn = true; return; }
+  } catch { return; }
+  const account = nextfluxAccount();
+  if (!account) return;
+  try {
+    if (account.token) await signIn({ token: account.token });
+    else if (account.username && account.password) await signIn({ username: account.username, password: account.password });
+  } catch (e) {
+    console.info("niceflux: couldn't borrow Nextflux's sign-in:", e.message);
+  }
+}
+
+addEventListener("nextflux:logout", () => {
+  fetch(`${NF}/logout`, { method: "POST", credentials: "same-origin" }).catch(() => {});
+  state.signedIn = false;
+});
+
+function landmarksPresent() {
+  return !!document.querySelector("#articles .article-list-panel")
+    && !!document.querySelector('.article-list-header [data-sidebar="trigger"]');
+}
+
+function checkLandmarks() {
+  if (location.pathname.startsWith("/login") || !nextfluxAccount()) return;  // Nextflux's sign-in page
+  if (landmarksPresent()) return;
+  state.paused = true;
+  setMode(null);
+  document.querySelectorAll(".nf-group, .nf-panel, .nf-strip, .nf-rate, .nf-reader-chip").forEach((el) => el.remove());
+  document.body.append(h("div", { class: "nf-paused", role: "status" },
+    "niceflux paused: Nextflux changed",
+    h("button", { "aria-label": "Close", onclick: (e) => e.currentTarget.parentElement.remove() }, icon("x"))));
+}
+
+// Watch Nextflux redraw and navigate; re-add niceflux's pieces as needed.
+function watch(fn) {
+  let queued = false;
+  const run = () => { queued = false; try { fn(); } catch (e) { console.warn("niceflux:", e); } };
+  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(run); } };
+  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  for (const name of ["pushState", "replaceState"]) {
+    const original = history[name];
+    history[name] = function (...args) {
+      const result = original.apply(this, args);
+      dispatchEvent(new Event("nf:route"));
+      return result;
+    };
+  }
+  addEventListener("popstate", schedule);
+  addEventListener("nf:route", schedule);
+  schedule();
+}
+
+function navigate(path) {
+  history.pushState(null, "", path);
+  dispatchEvent(new PopStateEvent("popstate", { state: null }));
+}
+
+function tick() {
+  if (state.paused) return;
+  const off = localStorage.getItem(OFF_KEY) === "1";
+  ensureSidebarItem(off);
+  if (off) return;
+  if (location.pathname !== state.lastPath) onRouteChange(state.lastPath, location.pathname);
+  ensurePanel();
+  if (state.signedIn) {
+    ensureReaderControls();
+    ensureStrip();
+  }
+}
+
+function onRouteChange(from, to) {
+  state.lastPath = to;
+  // Back in the list after reading: refresh niceflux's view (read state changed).
+  if (state.mode && /\/article\//.test(from) && !/\/article\//.test(to)) loadView(true);
+  if (state.mode && /^\/(feed|category)\//.test(to)) setMode(null);
+  markSelected();
+}
+
+async function boot() {
+  try {
+    const cfg = await fetch(`${NF}/config`, { credentials: "same-origin" }).then((r) => r.json());
+    if (!cfg.overlay) return;  // NICEFLUX_OVERLAY=off: stock Nextflux (028)
+  } catch {
+    return;
+  }
+  document.documentElement.classList.add("nf");
+  if (localStorage.getItem(OFF_KEY) !== "1") {
+    await ensureSession();
+    state.mode = sessionStorage.getItem(MODE_KEY) || null;
+  }
+  watch(tick);
+  setTimeout(checkLandmarks, LANDMARK_WAIT_MS);
+  if (state.signedIn && localStorage.getItem(OFF_KEY) !== "1") {
+    try {
+      const home = await api("/home");
+      state.data.home = home;
+      if (home.needs_setup) openSettings("setup", { firstRun: true });  // first run (027)
+    } catch (e) { report(e); }
+  }
+}
+
+// ---------------------------------------------------------------- O2: sidebar item
+
+function setMode(mode) {
+  state.mode = mode;
+  if (mode) sessionStorage.setItem(MODE_KEY, mode);
+  else sessionStorage.removeItem(MODE_KEY);
+  document.documentElement.classList.toggle("nf-mode", !!mode);
+  renderPanel();
+  updateSidebarActive();
+}
+
+function ensureSidebarItem(off) {
+  const scopes = [document.querySelector("#feeds"), ...document.querySelectorAll('[data-slot="sheet-content"]')];
+  for (const scope of scopes) {
+    if (!scope) continue;
+    const existing = scope.querySelector(".nf-group");
+    if (existing) {
+      if (existing.dataset.off !== String(off)) existing.remove();
+      else continue;
+    }
+    const first = scope.querySelector('[data-sidebar="group"]:not(.nf-group)');
+    const menu = first?.querySelector('[data-sidebar="menu"]');
+    const item = first?.querySelector('[data-sidebar="menu-item"]');
+    const button = first?.querySelector('[data-sidebar="menu-button"]');
+    if (!first || !menu || !item || !button) continue;
+    const link = h("a", {
+      role: "button", tabindex: 0, class: `${button.className} nf-item${off ? " nf-off" : ""}`,
+      "data-sidebar": "menu-button", "data-active": String(!!state.mode && !off),
+      onclick: (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (off) { localStorage.removeItem(OFF_KEY); location.reload(); return; }
+        setMode("home");
+        closeSheet();
+      },
+    },
+      icon("layers"),
+      h("span", {}, off ? "niceflux · off" : "niceflux"),
+      off ? null : h("span", {
+        class: "nf-gear", role: "button", tabindex: 0, title: "niceflux settings", "aria-label": "niceflux settings",
+        onclick: (e) => { e.preventDefault(); e.stopPropagation(); closeSheet(); openSettings("feeds"); },
+      }, icon("gear")),
+    );
+    const group = h("div", { class: `${first.className} nf-group`, "data-sidebar": "group", "data-off": String(off) },
+      h("ul", { class: menu.className, "data-sidebar": "menu" },
+        h("li", { class: item.className, "data-sidebar": "menu-item" }, link)));
+    first.parentNode.insertBefore(group, first);
+  }
+}
+
+function updateSidebarActive() {
+  document.querySelectorAll(".nf-item").forEach((el) => { el.dataset.active = String(!!state.mode); });
+}
+
+// Leaving niceflux: any of Nextflux's own sidebar items.
+document.addEventListener("click", (e) => {
+  if (!state.mode) return;
+  const target = e.target.closest?.('[data-sidebar="menu-button"], [data-sidebar="menu-sub-button"], [data-sidebar="menu-action"]');
+  if (target && !target.classList.contains("nf-item") && !target.closest(".nf-group")) setMode(null);
+}, true);
+
+function closeSheet() {
+  const sheet = document.querySelector('[data-slot="sheet-content"]');
+  if (sheet) document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+}
+
+// ---------------------------------------------------------------- O2: the panel over Nextflux's column
+
+function panelBackground(host) {
+  for (let el = host; el; el = el.parentElement) {
+    const bg = getComputedStyle(el).backgroundColor;
+    if (bg && bg !== "transparent" && !/rgba\(0, 0, 0, 0\)/.test(bg)) return bg;
+  }
+  return "var(--background)";
+}
+
+function ensurePanel() {
+  const host = document.querySelector("#articles .article-list-panel");
+  const panel = host?.querySelector(":scope > .nf-panel");
+  document.documentElement.classList.toggle("nf-mode", !!state.mode);
+  if (!state.mode) { panel?.remove(); return; }
+  if (!host || panel) return;
+  const created = h("div", { class: "nf-panel" });
+  created.style.background = panelBackground(host);
+  host.append(created);
+  renderPanel();
+}
+
+function viewName() {
+  return (state.mode || "home").split(":")[0];
+}
+
+function renderPanel() {
+  const panel = document.querySelector("#articles .article-list-panel > .nf-panel");
+  if (!state.mode) { panel?.remove(); return; }
+  if (!panel) return;
+  const trigger = document.querySelector('.article-list-header [data-sidebar="trigger"]');
+  const titles = { home: "Home", digests: "Digests", digest: "Digest", stream: "Stream" };
+  const subtitle = h("span", { class: "nf-sub" }, "niceflux");
+  const header = h("div", { class: "nf-header" },
+    h("button", { class: `${trigger?.className || ""} nf-btn`, "aria-label": "Toggle Sidebar", onclick: () => trigger?.click() }, icon("panel")),
+    h("div", { class: "nf-titles" }, h("span", { class: "nf-title" }, titles[viewName()]), subtitle),
+    viewName() === "home" ? h("button", { class: "nf-btn", title: "Fetch new posts", "aria-label": "Sync", onclick: (e) => manualSync(e, subtitle) }, icon("sync")) : null,
+    isPhone() ? h("button", { class: "nf-btn", "aria-label": "niceflux settings", onclick: () => openSettings("feeds") }, icon("gear")) : null,
+  );
+  const scroll = h("div", { class: "nf-scroll" }, h("div", { class: "nf-loading" }, "Loading…"));
+  const bar = h("div", { class: "nf-bar-wrap" },
+    h("div", { class: "liquid-glass relative inline-flex shrink-0 items-center rounded-full nf-bar", role: "tablist", "aria-label": "niceflux" },
+      [["home", "Home", "home"], ["digests", "Digests", "digest"], ["stream", "Stream", "stream"]].map(([mode, label, ic]) =>
+        h("button", {
+          role: "tab", "aria-selected": String(viewName() === mode || (mode === "digests" && viewName() === "digest")),
+          class: "nf-tab", onclick: () => setMode(mode),
+        }, icon(ic, "size-3.5"), label))));
+  fill(panel, header, scroll, bar);
+  if (!state.signedIn) { renderSignIn(scroll); return; }
+  loadView(false);
+}
+
+async function loadView(refresh) {
+  const scroll = document.querySelector(".nf-panel .nf-scroll");
+  if (!scroll || !state.signedIn) return;
+  const mode = state.mode;
+  const view = viewName();
+  try {
+    let data;
+    if (!refresh && state.data[mode]) data = state.data[mode];
+    else if (view === "home") data = await api("/home");
+    else if (view === "digests") data = await api("/digests");
+    else if (view === "stream") data = await api("/stream");
+    else if (view === "digest") {
+      const [, cat, week] = mode.split(":");
+      data = await api(`/digests/${cat}${week ? `?week=${week}` : ""}`);
+    }
+    state.data[mode] = data;
+    if (state.mode !== mode) return;
+    const render = { home: renderHome, digests: renderDigests, digest: renderDigest, stream: renderStream }[view];
+    const keep = scroll.scrollTop;
+    fill(scroll, render(data));
+    scroll.scrollTop = keep;
+    markSelected();
+  } catch (e) {
+    if (e instanceof SignedOut) { renderSignIn(scroll); return; }
+    fill(scroll, h("div", { class: "nf-empty" }, e.message));
+  }
+}
+
+function renderSignIn(scroll) {
+  const error = h("div", { class: "nf-error", role: "alert" });
+  const form = h("form", { class: "nf-signin" },
+    h("p", {}, "Sign in to niceflux with your Miniflux account."),
+    h("input", { name: "username", placeholder: "Username", autocomplete: "username", autocapitalize: "off", required: true }),
+    h("input", { name: "password", type: "password", placeholder: "Password", autocomplete: "current-password", required: true }),
+    h("button", { type: "submit", class: "nf-primary" }, "Sign in"),
+    error);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    error.textContent = "";
+    try {
+      await signIn({ username: form.username.value, password: form.password.value });
+      renderPanel();
+    } catch (err) {
+      error.textContent = err.message;
+    }
+  });
+  fill(scroll, form);
+}
+
+async function manualSync(event, label) {
+  const button = event.currentTarget;
+  button.disabled = true;
+  label.textContent = "Syncing…";
+  try {
+    const result = await api("/sync", { method: "POST" });
+    if (result.refreshed) await new Promise((r) => setTimeout(r, SYNC_WAIT_MS));
+    await loadView(true);
+    label.textContent = "synced just now";
+  } catch (e) {
+    report(e);
+    label.textContent = "niceflux";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// ---- Home (024)
+
+const isPending = (id) => [...state.pending.values()].some((item) => item.posts.some((p) => p.id === id));
+
+function renderHome(home) {
+  const parts = [];
+  const faves = home.faves.map((b) => ({ ...b, posts: b.posts.filter((p) => !isPending(p.id)) })).filter((b) => b.posts.length);
+  if (faves.length) {
+    parts.push(h("div", { class: "nf-sec" }, "Faves"));
+    for (const blog of faves) for (const post of blog.posts) parts.push(card(post, blog));
+  }
+  if (home.following.length) {
+    parts.push(h("div", { class: "nf-sec" }, "Following"));
+    for (const blog of home.following) parts.push(followingLine(blog));
+  }
+  if (home.suggestion) parts.push(h("div", { class: "nf-suggestion" }, home.suggestion.sentence || ""));
+  if (!faves.length && !home.following.length) {
+    parts.push(h("div", { class: "nf-empty" }, "Nothing on Home yet. Move feeds to Faves or Following in niceflux's settings (⚙)."));
+  }
+  return parts;
+}
+
+function card(post, blog) {
+  const el = h("div", {
+    class: "nf-card cursor-pointer select-none overflow-hidden p-2 rounded-xl relative transition-background duration-200 bg-transparent hover:bg-popover/70",
+    "data-nf-post": post.id, tabindex: 0,
+    onclick: () => openPost(post, "home"),
+    onkeydown: (e) => { if (e.key === "Enter") openPost(post, "home"); },
+  },
+    h("div", { class: "card-content flex flex-col gap-1" },
+      h("div", { class: "card-header flex flex-col gap-1" },
+        h("div", { class: "card-meta flex items-start justify-between gap-1" },
+          h("div", { class: "card-source flex items-center flex-1 gap-1 min-w-0" },
+            h("div", { class: "card-source-content flex gap-1 items-center min-w-0" },
+              h("span", { class: "nf-feed-icon flex items-center shrink-0 justify-center w-5 h-5 p-0.5 bg-white shadow-custom rounded-sm" }, icon("rss", "size-3")),
+              h("span", { class: "card-source-title text-muted-foreground font-bold text-xs line-clamp-1" }, post.feed_title || blog?.title || ""))),
+          h("div", { class: "card-time-wrapper flex items-center gap-1 text-xs text-muted-foreground" },
+            h("span", { class: "card-time whitespace-nowrap" }, ago(post.published_at)))),
+        h("div", { class: "card-content-body flex gap-2" },
+          h("div", { class: "flex flex-col gap-1 flex-1" },
+            h("h3", { class: "card-title text-base font-semibold text-wrap break-words text-foreground nf-clamp-3" }, post.title || "(untitled)"),
+            h("div", { class: "card-reading-time text-xs text-muted-foreground flex items-center gap-1" },
+              icon("clock", "size-3 shrink-0"), h("span", {}, post.reading_time ? `${post.reading_time} min` : "< 1 min")),
+            post.preview ? h("span", { class: "card-preview text-sm text-muted-foreground text-wrap break-words w-full max-w-full overflow-hidden nf-clamp-2" }, post.preview) : null,
+            post.image ? h("div", { class: "card-image relative bg-secondary rounded-lg shadow-custom overflow-hidden aspect-video w-full" },
+              h("div", { class: "card-image-content h-full" },
+                h("img", { src: post.image, alt: "", loading: "lazy", class: "object-cover aspect-video w-full", onerror: (e) => e.target.closest(".card-image").remove() }))) : null)))));
+  addPostGestures(el, post, blog, "home");
+  return el;
+}
+
+function followingLine(blog) {
+  const latest = blog.latest;
+  const el = h("div", {
+    class: `nf-line${blog.unread ? "" : " nf-faded"}${latest ? "" : " nf-quiet"}`,
+    "data-nf-post": latest?.id, tabindex: latest ? 0 : null,
+    onclick: () => latest && openPost({ ...latest, feed_id: blog.feed_id }, "home"),
+    onkeydown: (e) => { if (e.key === "Enter" && latest) openPost({ ...latest, feed_id: blog.feed_id }, "home"); },
+  },
+    h("div", { class: "nf-line-top" },
+      h("span", { class: "nf-line-name" }, h("span", { class: "nf-feed-icon flex items-center shrink-0 justify-center w-5 h-5 p-0.5 bg-white shadow-custom rounded-sm" }, icon("rss", "size-3")),
+        blog.title, blog.fave ? h("span", { class: "nf-star", title: "Fave" }, "★") : null),
+      h("span", { class: "nf-line-age" }, latest ? shortAgo(latest.published_at) : "")),
+    h("div", { class: "nf-line-sub" }, latest ? latest.title : "nothing in 6 months"));
+  el.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    openMenu([{ label: "Open feed", run: () => openFeed(blog.feed_id) }], e.clientX, e.clientY);
+  });
+  return el;
+}
+
+// ---- Digests and Stream (024)
+
+function renderDigests(data) {
+  if (!data.weeks.length) return h("div", { class: "nf-empty" }, "No digests yet.");
+  return data.weeks.map((week) => [
+    h("div", { class: "nf-sec" }, week.label === "This week" ? "This week · still filling up" : week.label),
+    week.categories.map((c) => h("div", {
+      class: "nf-digest-row", tabindex: 0,
+      onclick: () => setMode(`digest:${c.category_id}:${week.week}`),
+      onkeydown: (e) => { if (e.key === "Enter") setMode(`digest:${c.category_id}:${week.week}`); },
+    }, h("span", {}, c.title), h("span", { class: "nf-muted" }, `${c.posts} post${c.posts === 1 ? "" : "s"} →`))),
+  ]);
+}
+
+function renderDigest(data) {
+  const blogs = data.blogs.map((b) => ({ ...b, posts: b.posts.filter((p) => !isPending(p.id)) })).filter((b) => b.posts.length);
+  return [
+    h("div", { class: "nf-digest-head" },
+      h("button", { class: "nf-back", onclick: () => setMode("digests") }, icon("back"), "Digests"),
+      h("div", { class: "nf-digest-title" }, data.category),
+      h("div", { class: "nf-muted" }, `${data.label} · ${data.range}${data.partial ? " · still filling up" : ""}`)),
+    blogs.length ? blogs.map((b) => [
+      h("div", { class: "nf-sec" }, b.title),
+      b.posts.map((p) => postRow({ ...p, feed_title: b.title }, "digest", false)),
+    ]) : h("div", { class: "nf-empty" }, "Nothing in this digest."),
+  ];
+}
+
+function renderStream(data) {
+  const posts = data.posts.filter((p) => !isPending(p.id));
+  if (!posts.length) {
+    return h("div", { class: "nf-empty" }, data.feeds ? "Nothing in the Stream right now." : "No feeds are in the Stream. Move busy feeds there in niceflux's settings (⚙).");
+  }
+  return posts.map((p) => postRow(p, "stream", true));
+}
+
+function postRow(post, source, showFeed) {
+  const el = h("div", {
+    class: `nf-row${post.read ? " nf-read" : ""}`, "data-nf-post": post.id, tabindex: 0,
+    onclick: () => openPost(post, source),
+    onkeydown: (e) => { if (e.key === "Enter") openPost(post, source); },
+  },
+    h("div", { class: "nf-row-meta" },
+      showFeed ? h("span", { class: "nf-row-feed" }, post.feed_title) : h("span", {}, post.reading_time ? `${post.reading_time} min` : ""),
+      h("span", {}, ago(post.published_at))),
+    h("div", { class: "nf-row-title" }, post.title || "(untitled)"));
+  addPostGestures(el, post, null, source);
+  return el;
+}
+
+// ---- opening posts in Nextflux's reader
+
+function openPost(post, source) {
+  api("/events", { method: "POST", body: { events: [{ kind: "open", entry_id: post.id, feed_id: post.feed_id, source }] } }).catch(() => {});
+  navigate(`/article/${post.id}`);
+  markSelected();
+}
+
+function openFeed(feedId) {
+  setMode(null);
+  navigate(`/feed/${feedId}`);
+}
+
+function markSelected() {
+  const m = location.pathname.match(/\/article\/(\d+)/);
+  document.querySelectorAll(".nf-panel [data-nf-post]").forEach((el) => {
+    const on = !!m && el.dataset.nfPost === m[1];
+    el.classList.toggle("nf-selected", on);
+    if (el.classList.contains("nf-card")) el.classList.toggle("bg-popover/70", on);
+  });
+}
+
+// ---- dismissing (029): menu, swipe on a phone, Undo
+
+function addPostGestures(el, post, blog, source) {
+  const menuItems = () => {
+    const items = [];
+    if (!post.read) items.push({ label: "Dismiss", run: () => dismiss([post], source) });
+    if (blog) {
+      const unread = blog.posts.filter((p) => !p.read && !isPending(p.id));
+      if (unread.length > 1) items.push({ label: `Dismiss this blog's posts (${unread.length})`, run: () => dismiss(unread, source, `${blog.title}: ${unread.length} posts`) });
+    }
+    items.push({ label: "Open feed", run: () => openFeed(post.feed_id || blog?.feed_id) });
+    return items;
+  };
+  el.addEventListener("contextmenu", (e) => { e.preventDefault(); openMenu(menuItems(), e.clientX, e.clientY); });
+
+  let start = null, dx = 0, swiping = false, pressTimer = null, suppress = false;
+  el.addEventListener("pointerdown", (e) => {
+    if (e.pointerType !== "touch") return;
+    start = { x: e.clientX, y: e.clientY }; dx = 0; swiping = false;
+    pressTimer = setTimeout(() => { pressTimer = null; start = null; suppress = true; openMenu(menuItems(), e.clientX, e.clientY, true); }, LONG_PRESS_MS);
+  });
+  el.addEventListener("pointermove", (e) => {
+    if (!start) return;
+    const mx = e.clientX - start.x, my = e.clientY - start.y;
+    if (Math.abs(mx) > 8 || Math.abs(my) > 8) { clearTimeout(pressTimer); pressTimer = null; }
+    if (!swiping && !post.read && mx < -12 && Math.abs(mx) > Math.abs(my) * 1.5) {
+      swiping = true; el.classList.add("nf-swiping"); el.setPointerCapture(e.pointerId);
+    }
+    if (swiping) { dx = Math.min(0, mx); el.style.transform = `translateX(${dx}px)`; }
+  });
+  const end = () => {
+    clearTimeout(pressTimer); pressTimer = null;
+    if (swiping) {
+      suppress = true;
+      el.classList.remove("nf-swiping");
+      if (dx < -SWIPE_DISMISS_PX) { el.style.transform = "translateX(-110%)"; setTimeout(() => dismiss([post], source), 120); }
+      else el.style.transform = "";
+    }
+    start = null; swiping = false;
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+  el.addEventListener("click", (e) => { if (suppress) { e.stopImmediatePropagation(); e.preventDefault(); suppress = false; } }, true);
+}
+
+function dismiss(posts, source, label = null) {
+  posts = posts.filter((p) => !p.read && !isPending(p.id));
+  if (!posts.length) return;
+  const key = `${Date.now()}-${Math.random()}`;
+  const item = { posts, source, timer: setTimeout(() => commitDismiss(key), UNDO_MS) };
+  state.pending.set(key, item);
+  rerender();
+  toast(label ? `Dismissed ${label}` : `Dismissed “${truncate(posts[0].title, 40)}”`, {
+    label: "Undo", run: () => { clearTimeout(item.timer); state.pending.delete(key); rerender(); },
+  }, UNDO_MS);
+}
+
+async function commitDismiss(key) {
+  const item = state.pending.get(key);
+  if (!item) return;
+  try {
+    await api("/dismiss", { method: "POST", body: { posts: item.posts.map(({ id, feed_id }) => ({ id, feed_id })), source: item.source } });
+    for (const p of item.posts) p.read = true;
+  } catch (e) {
+    report(e);
+  } finally {
+    state.pending.delete(key);
+    rerender();
+  }
+}
+
+addEventListener("pagehide", () => {
+  for (const [key, item] of state.pending) {
+    clearTimeout(item.timer);
+    const blob = new Blob([JSON.stringify({ posts: item.posts.map(({ id, feed_id }) => ({ id, feed_id })), source: item.source })], { type: "application/json" });
+    navigator.sendBeacon(`${API}/dismiss`, blob);
+    state.pending.delete(key);
+  }
+});
+
+function rerender() {
+  const scroll = document.querySelector(".nf-panel .nf-scroll");
+  const data = state.data[state.mode];
+  if (!scroll || !data) return;
+  const render = { home: renderHome, digests: renderDigests, digest: renderDigest, stream: renderStream }[viewName()];
+  const keep = scroll.scrollTop;
+  fill(scroll, render(data));
+  scroll.scrollTop = keep;
+  markSelected();
+}
+
+function truncate(text, n) {
+  return text && text.length > n ? `${text.slice(0, n - 1)}…` : text || "";
+}
+
+// ---- menus, in Nextflux's style
+
+function openMenu(items, x, y, sheet = false) {
+  closeMenu();
+  const buttons = items.map((it) => h("button", { class: "nf-menu-item", onclick: () => { closeMenu(); it.run(); } }, it.label));
+  let menu;
+  if (sheet || isPhone()) {
+    menu = h("div", { class: "nf-sheet-wrap", id: "nf-menu" }, h("div", { class: "nf-sheet" }, buttons));
+    const openedAt = Date.now();
+    menu.addEventListener("click", (e) => { if (e.target === menu && Date.now() - openedAt > 600) closeMenu(); });
+  } else {
+    menu = h("div", { class: "nf-menu", id: "nf-menu", role: "menu" }, buttons);
+    menu.style.left = `${Math.min(x, innerWidth - 240)}px`;
+    menu.style.top = `${Math.min(y, innerHeight - 40 * items.length - 16)}px`;
+  }
+  document.body.append(menu);
+}
+
+function closeMenu() {
+  document.getElementById("nf-menu")?.remove();
+}
+
+document.addEventListener("click", (e) => {
+  const menu = document.getElementById("nf-menu");
+  if (menu && menu.classList.contains("nf-menu") && !menu.contains(e.target)) closeMenu();
+}, true);
+addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenu(); } });
+
+// ---------------------------------------------------------------- O3: reader controls (025)
+
+async function postMeta(id, refresh = false) {
+  if (!refresh && state.postMeta.has(id)) return state.postMeta.get(id);
+  const meta = await api(`/posts/${id}`);
+  state.postMeta.set(id, meta);
+  return meta;
+}
+
+const inFlight = new Set();
+
+function ensureReaderControls() {
+  const m = location.pathname.match(/\/article\/(\d+)/);
+  if (!m) {
+    document.querySelectorAll(".nf-rate, .nf-reader-chip").forEach((el) => el.remove());
+    return;
+  }
+  const id = Number(m[1]);
+  const pills = [...document.querySelectorAll('.action-buttons [data-slot="liquid-glass"]')];
+  const pill = pills.find((p) => p.classList.contains("ml-auto")) || pills[pills.length - 1];
+  const header = document.querySelector("header.article-header > button");
+  const haveRate = pill?.querySelector(`.nf-rate[data-entry="${id}"]`);
+  const haveChip = header?.querySelector(`.nf-reader-chip[data-entry="${id}"]`);
+  if ((haveRate || !pill) && (haveChip || !header)) return;
+  if (inFlight.has(id)) return;
+  inFlight.add(id);
+  postMeta(id).then((meta) => {
+    document.querySelectorAll(`.nf-rate:not([data-entry="${id}"]), .nf-reader-chip:not([data-entry="${id}"])`).forEach((el) => el.remove());
+    if (pill && !pill.querySelector(`.nf-rate[data-entry="${id}"]`)) {
+      const sample = pill.querySelector("button");
+      const make = (value, name, label) => h("button", {
+        type: "button", class: `${sample?.className || ""} nf-rate`, "data-entry": id, "data-value": value,
+        "aria-label": label, title: label, "aria-pressed": String(meta.rating === value),
+        onclick: (e) => { e.stopPropagation(); rate(id, value); },
+      }, icon(name));
+      pill.prepend(make(1, "up", "Liked it"), make(-1, "frown", "Not for me"));
+      paintRating(id, meta.rating);
+    }
+    if (header && !header.querySelector(`.nf-reader-chip[data-entry="${id}"]`)) {
+      header.append(h("span", {
+        class: "nf-chip nf-reader-chip", "data-entry": id, role: "button", tabindex: 0, title: "This feed's niceflux layer",
+        onclick: (e) => { e.stopPropagation(); e.preventDefault(); layerMenu(meta.feed_id, meta.layer, e.clientX, e.clientY, () => postMeta(id, true).then(paintChip)); },
+      }, h("span", { class: "nf-dot" }), LAYER_NAMES[meta.layer] || meta.layer, icon("chevron", "size-3")));
+    }
+  }).catch((e) => {
+    if (!(e instanceof SignedOut)) console.info("niceflux: no controls for this post:", e.message);
+  }).finally(() => inFlight.delete(id));
+}
+
+function paintRating(id, rating) {
+  document.querySelectorAll(`.nf-rate[data-entry="${id}"]`).forEach((b) => {
+    const on = Number(b.dataset.value) === rating;
+    b.setAttribute("aria-pressed", String(on));
+    b.classList.toggle("nf-on", on);
+  });
+}
+
+function paintChip(meta) {
+  document.querySelectorAll(`.nf-reader-chip[data-entry="${meta.id}"]`).forEach((chip) => {
+    fill(chip, h("span", { class: "nf-dot" }), LAYER_NAMES[meta.layer] || meta.layer, icon("chevron", "size-3"));
+  });
+}
+
+async function rate(id, value) {
+  const meta = await postMeta(id);
+  const next = meta.rating === value ? 0 : value;
+  const before = meta.rating;
+  meta.rating = next || null;
+  paintRating(id, meta.rating);
+  try {
+    await api(`/posts/${id}/rating`, { method: "PUT", body: { rating: next, feed_id: meta.feed_id } });
+  } catch (e) {
+    meta.rating = before;
+    paintRating(id, before);
+    report(e);
+  }
+}
+
+// The layer menu: the reader chip and the feed strip share it.
+function layerMenu(feedId, current, x, y, after = () => {}) {
+  const items = LAYERS.map(([layer, label]) => ({
+    label: layer === current ? `${label}  ✓` : label,
+    run: () => moveFeed(feedId, layer, current, after),
+  }));
+  items.push({ label: current === "paused" ? "Resume in Miniflux" : "Pause in Miniflux…", run: () => {
+    if (current === "paused") moveFeed(feedId, "following", current, after);
+    else if (confirm("Pause this feed in Miniflux? It stops fetching new posts until you resume it.")) moveFeed(feedId, "paused", current, after);
+  } });
+  items.push({ label: "Open feed", run: () => openFeed(feedId) });
+  openMenu(items, x, y);
+}
+
+async function moveFeed(feedId, layer, previous, after = () => {}) {
+  if (layer === previous) return;
+  try {
+    await api(`/feeds/${feedId}/layer`, { method: "PUT", body: { layer } });
+    state.data = {};
+    for (const meta of state.postMeta.values()) if (meta.feed_id === feedId) meta.layer = layer;
+    after();
+    refreshStrip();
+    toast(`Moved to ${LAYER_NAMES[layer]}`, { label: "Undo", run: () => moveFeed(feedId, previous, layer, after) });
+  } catch (e) {
+    report(e);
+  }
+}
+
+// ---------------------------------------------------------------- O3: the feed strip (023)
+
+function ensureStrip() {
+  const m = location.pathname.match(/^\/feed\/(\d+)/);
+  const content = document.querySelector('#articles [data-slot="scroll-area-content"]');
+  const existing = document.querySelector(".nf-strip");
+  if (!m || state.mode || !content) { existing?.remove(); return; }
+  if (existing && existing.dataset.feed === m[1] && existing.parentElement === content) return;
+  existing?.remove();
+  const strip = h("div", { class: "nf-strip", "data-feed": m[1] });
+  content.prepend(strip);
+  loadStrip(strip, Number(m[1]));
+}
+
+function refreshStrip() {
+  const strip = document.querySelector(".nf-strip");
+  if (strip) loadStrip(strip, Number(strip.dataset.feed));
+}
+
+async function loadStrip(strip, feedId) {
+  try {
+    const feed = await api(`/feeds/${feedId}`);
+    if (!strip.isConnected) return;
+    renderStrip(strip, feed);
+  } catch (e) {
+    if (!(e instanceof SignedOut)) strip.remove();
+  }
+}
+
+function renderStrip(strip, feed) {
+  const open = state.stripOpen || !!feed.suggestion;
+  const sq = h("span", { class: "nf-squares", title: "Newest on the left: read · cleared in bulk · dismissed · unread" },
+    feed.squares.map((how) => h("i", { class: `nf-sq nf-sq-${how}` })));
+  const recent = feed.stats.recent;
+  const chip = h("span", {
+    class: "nf-chip", role: "button", tabindex: 0,
+    onclick: (e) => { e.stopPropagation(); layerMenu(feed.feed_id, feed.layer, e.clientX, e.clientY, () => refreshStrip()); },
+  }, h("span", { class: "nf-dot" }), LAYER_NAMES[feed.layer] || feed.layer, icon("chevron", "size-3"));
+  const line = h("div", { class: "nf-strip-line" }, chip, sq,
+    h("span", { class: "nf-muted" }, recent ? `${feed.stats.recent_read} of ${recent}` : "no posts"),
+    h("button", { class: "nf-strip-toggle", "aria-label": open ? "Less" : "More", onclick: () => { state.stripOpen = !open; renderStrip(strip, feed); } }, icon("chevron", `size-4${open ? " nf-flip" : ""}`)));
+  const detail = open ? h("div", { class: "nf-strip-detail" },
+    h("div", { class: "nf-seg", role: "group", "aria-label": "Layer" },
+      LAYERS.map(([layer, label]) => h("button", {
+        class: layer === feed.layer ? "nf-on" : "", "aria-pressed": String(layer === feed.layer),
+        onclick: () => moveFeed(feed.feed_id, layer, feed.layer, () => refreshStrip()),
+      }, label))),
+    h("div", {}, recent ? `You read ${feed.stats.recent_read} of its last ${recent} posts, one at a time.` : "No posts in the last 6 months.",
+      feed.stats.bulk ? ` ${feed.stats.bulk} cleared in bulk.` : "", feed.stats.dismissed ? ` ${feed.stats.dismissed} dismissed.` : "",
+      feed.site_url ? h("a", { href: feed.site_url, target: "_blank", rel: "noopener", class: "nf-link" }, " Open site ↗") : null),
+    feed.suggestion ? h("div", { class: "nf-strip-sugg" }, feed.suggestion.sentence) : null) : null;
+  fill(strip, line, detail);
+}
+
+// ---------------------------------------------------------------- O4: the settings window (027)
+
+function openSettings(section = "feeds", { firstRun = false } = {}) {
+  closeSettings();
+  const body = h("div", { class: "nf-win-body" });
+  const nav = h("nav", { class: "nf-win-nav" },
+    h("div", { class: "nf-win-brand" }, icon("layers"), "niceflux"),
+    [["feeds", "Feeds"], ["setup", "Setup"], ["account", "Account"]].map(([id, label]) =>
+      h("button", { class: `nf-win-tab${id === section ? " nf-on" : ""}`, "data-section": id, onclick: () => showSection(id) }, label)));
+  const win = h("div", { class: "nf-win-wrap", id: "nf-settings", onclick: (e) => { if (e.target.id === "nf-settings" && !firstRun) closeSettings(); } },
+    h("div", { class: "nf-win", role: "dialog", "aria-label": "niceflux settings" },
+      h("button", { class: "nf-win-close", "aria-label": "Close", onclick: closeSettings }, icon("x")),
+      nav, body));
+  document.body.append(win);
+
+  function showSection(id) {
+    nav.querySelectorAll(".nf-win-tab").forEach((b) => b.classList.toggle("nf-on", b.dataset.section === id));
+    ({ feeds: sectionFeeds, setup: sectionSetup, account: sectionAccount })[id](body, { firstRun });
+  }
+  showSection(section);
+}
+
+function closeSettings() {
+  document.getElementById("nf-settings")?.remove();
+}
+
+async function sectionFeeds(body) {
+  fill(body, h("h2", {}, "Feeds"), h("p", { class: "nf-muted" }, "Loading…"));
+  let data;
+  try { data = await api("/curate"); } catch (e) { fill(body, h("h2", {}, "Feeds"), h("p", {}, e.message)); return; }
+  const order = ["faves", "following", "stream", "background", "paused"];
+  let filter = "all";
+  const list = h("div", { class: "nf-win-list" });
+  const counts = Object.fromEntries(order.map((l) => [l, data.feeds.filter((f) => f.layer === l && !f.hidden).length]));
+  const filters = h("div", { class: "nf-filters" },
+    [["all", `All ${data.feeds.length}`], ...order.map((l) => [l, `${LAYER_NAMES[l]} ${counts[l]}`])].map(([id, label]) =>
+      h("button", { class: id === "all" ? "nf-on" : "", "data-filter": id, onclick: (e) => {
+        filter = id;
+        filters.querySelectorAll("button").forEach((b) => b.classList.toggle("nf-on", b.dataset.filter === id));
+        drawList();
+      } }, label)));
+  const drawList = () => {
+    const feeds = data.feeds
+      .filter((f) => filter === "all" || (f.layer === filter && !f.hidden))
+      .sort((a, b) => (a.hidden - b.hidden) || order.indexOf(a.layer) - order.indexOf(b.layer) || a.title.localeCompare(b.title));
+    fill(list, feeds.map((f) => {
+      const facts = [f.category, f.last_post_at ? `last posted ${ago(f.last_post_at)} ago` : "no posts in 6 months",
+        `${f.posts_30d} in 30 days`, f.recent ? `read ${f.recent_read} of last ${f.recent}` : null].filter(Boolean).join(" · ");
+      const row = h("div", { class: `nf-win-row${f.hidden ? " nf-faded" : ""}` },
+        h("div", { class: "nf-win-what" }, h("b", {}, f.title), h("small", {}, f.hidden ? `${f.category} · hidden in Miniflux` : facts)));
+      if (!f.hidden) {
+        const select = h("select", { "aria-label": `Layer for ${f.title}` },
+          [...LAYERS, ["paused", "Paused"]].map(([l, label]) => h("option", { value: l, selected: l === f.layer }, label)));
+        select.addEventListener("change", async () => {
+          select.disabled = true;
+          try {
+            await api(`/feeds/${f.feed_id}/layer`, { method: "PUT", body: { layer: select.value } });
+            f.layer = select.value;
+            state.data = {};
+            toast(`${f.title} → ${LAYER_NAMES[select.value]}`);
+          } catch (e) { select.value = f.layer; report(e); } finally { select.disabled = false; }
+        });
+        row.append(select, h("button", {
+          class: "nf-icon-btn", title: `Unsubscribe from ${f.title}`, "aria-label": `Unsubscribe from ${f.title}`,
+          onclick: async () => {
+            if (!confirm(`Unsubscribe from ${f.title}? Miniflux deletes its posts too. This can't be undone.`)) return;
+            try { await api(`/feeds/${f.feed_id}`, { method: "DELETE" }); state.data = {}; toast(`Unsubscribed from ${f.title}`); sectionFeeds(body); }
+            catch (e) { report(e); }
+          },
+        }, icon("trash")));
+      }
+      return row;
+    }));
+  };
+  drawList();
+  fill(body, h("h2", {}, "Feeds"), h("p", { class: "nf-muted" }, "Every feed in Miniflux, its layer, and how you've been reading it."), filters, list);
+}
+
+async function sectionSetup(body, { firstRun }) {
+  fill(body, h("h2", {}, firstRun ? "Set up niceflux" : "Setup"), h("p", { class: "nf-muted" }, "Looking at your history in Miniflux…"));
+  let data;
+  try { data = await api("/setup"); } catch (e) { fill(body, h("h2", {}, "Setup"), h("p", {}, e.message)); return; }
+  const choices = new Map(data.feeds.map((f) => [f.feed_id, f.proposed]));
+  const order = ["faves", "following", "stream", "background", "paused"];
+  const groups = order.map((layer) => {
+    const feeds = data.feeds.filter((f) => f.proposed === layer);
+    if (!feeds.length) return null;
+    return [
+      h("div", { class: "nf-sec" }, `${LAYER_NAMES[layer]} · ${feeds.length}`),
+      feeds.map((f) => h("div", { class: "nf-win-row" },
+        h("div", { class: "nf-win-what" }, h("b", {}, f.title), h("small", {}, f.reason)),
+        h("select", { "aria-label": `Layer for ${f.title}`, onchange: (e) => choices.set(f.feed_id, e.target.value) },
+          [...LAYERS, ["paused", "Paused"]].map(([l, label]) => h("option", { value: l, selected: l === f.proposed }, label))))),
+    ];
+  });
+  const apply = async (assignments, buttons) => {
+    buttons.forEach((b) => { b.disabled = true; });
+    try {
+      await api("/setup", { method: "POST", body: { feeds: assignments } });
+      state.data = {};
+      closeSettings();
+      toast("Layers set. niceflux is in the sidebar.");
+      if (!state.mode) setMode("home"); else loadView(true);
+    } catch (e) {
+      report(e);
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  };
+  const allFollowing = h("button", { class: "nf-secondary" }, "All in Following");
+  const useThese = h("button", { class: "nf-primary" }, "Use these");
+  allFollowing.onclick = () => apply(data.feeds.map((f) => ({ feed_id: f.feed_id, layer: f.current === "paused" ? "paused" : "following" })), [allFollowing, useThese]);
+  useThese.onclick = () => apply([...choices].map(([feed_id, layer]) => ({ feed_id, layer })), [allFollowing, useThese]);
+  fill(body,
+    h("h2", {}, firstRun ? "Set up niceflux" : "Propose layers again"),
+    h("p", { class: "nf-muted" }, "Based on what Miniflux still has (up to 180 days). Change any of them now, or later in Feeds. Nothing moves until you choose below.",
+      data.hidden ? ` ${data.hidden} feed${data.hidden === 1 ? " is" : "s are"} hidden in Miniflux and left out.` : ""),
+    data.feeds.length ? groups : h("p", {}, "No feeds in Miniflux yet."),
+    h("div", { class: "nf-win-foot" }, allFollowing, useThese));
+}
+
+function sectionAccount(body) {
+  const signOut = async (everywhere) => {
+    if (everywhere && !confirm("Sign niceflux out on every device?")) return;
+    await fetch(everywhere ? `${API}/sessions/revoke` : `${NF}/logout`, { method: "POST", credentials: "same-origin" }).catch(() => {});
+    state.signedIn = false;
+    closeSettings();
+    renderPanel();
+    toast("Signed out of niceflux");
+  };
+  fill(body,
+    h("h2", {}, "Account"),
+    h("div", { class: "nf-win-row" }, h("div", { class: "nf-win-what" }, h("b", {}, "Sign out of niceflux"), h("small", {}, "Nextflux stays signed in. niceflux signs you back in from Nextflux next time.")),
+      h("button", { class: "nf-secondary", onclick: () => signOut(false) }, "Sign out")),
+    h("div", { class: "nf-win-row" }, h("div", { class: "nf-win-what" }, h("b", {}, "Sign out everywhere"), h("small", {}, "Ends niceflux's sessions on every device.")),
+      h("button", { class: "nf-secondary", onclick: () => signOut(true) }, "Sign out everywhere")),
+    h("div", { class: "nf-win-row" }, h("div", { class: "nf-win-what" }, h("b", {}, "Turn off niceflux on this device"), h("small", {}, "Nextflux goes back to how it was. A small item in the sidebar turns niceflux back on.")),
+      h("button", { class: "nf-secondary", onclick: () => { localStorage.setItem(OFF_KEY, "1"); sessionStorage.removeItem(MODE_KEY); location.reload(); } }, "Turn off")));
+}
+
+// ---------------------------------------------------------------- start
+
+boot().catch((e) => console.warn("niceflux:", e));

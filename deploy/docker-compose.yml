@@ -1,4 +1,6 @@
-# Example stack: Miniflux + Nextflux + niceflux sharing one Postgres.
+# Example stack: Miniflux + Nextflux + niceflux sharing one Postgres. niceflux sits in front of
+# Nextflux: point your reverse proxy's Nextflux hostname at niceflux's port, and it adds itself to
+# Nextflux's page (decisions 021, 028).
 # Merge `niceflux-db-init` and `niceflux` (and the Miniflux setting below) into your existing compose
 # file, and add NICEFLUX_DB_PASSWORD and NICEFLUX_MINIFLUX_API_KEY to your .env.
 services:
@@ -34,9 +36,8 @@ services:
       test: ["CMD", "/usr/bin/miniflux", "-healthcheck", "auto"]
 
   nextflux:
-    image: electh/nextflux:latest
-    ports:
-      - "3000:3000"
+    image: electh/nextflux:latest   # stock; can keep auto-updating (niceflux pauses itself if it changes)
+    # No published port: niceflux reaches it on the compose network and serves it.
 
   # Runs on every `docker compose up`, then exits. Creates niceflux's own database role if it's
   # missing and keeps its password in step with NICEFLUX_DB_PASSWORD. The role owns the `niceflux`
@@ -70,13 +71,13 @@ services:
       niceflux-db-init:
         condition: service_completed_successfully
     ports:
-      - "8082:8000"
+      - "3000:8000"                 # what your reverse proxy's Nextflux hostname points at
     environment:
       DATABASE_URL: postgresql://niceflux:${NICEFLUX_DB_PASSWORD}@db/miniflux
       MINIFLUX_URL: http://miniflux:8080
       MINIFLUX_API_KEY: ${NICEFLUX_MINIFLUX_API_KEY}   # Miniflux: Settings → API Keys
-      NEXTFLUX_URL: https://nextflux.example.com       # public URL, for "Open in Nextflux" links
-      # LINKFLUX_URL: http://linkflux:8000             # optional: the Talking about page
+      NEXTFLUX_UPSTREAM: http://nextflux:3000          # the stock Nextflux container
+      # NICEFLUX_OVERLAY: "off"                        # stock Nextflux for every device
     restart: unless-stopped
 
 volumes:

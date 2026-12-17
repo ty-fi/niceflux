@@ -1,6 +1,6 @@
 # niceflux: design spec
 
-Status: **standalone prototype archived as `v0.1.0`; the Nextflux overlay is designed, not built** ·
+Status: **the Nextflux overlay is built (O1–O4); suggestions (M4) are next** ·
 updated 2026-12-17. Each decision is recorded in
 `docs/decisions/` (001–029), and the process is in `000-process-and-scope.md`. Where this spec and a
 decision record disagree, the later decision wins; please fix the spec.
@@ -452,6 +452,11 @@ data for Home, digests, Stream and Curate) carries over.
 
 Each overlay milestone leaves something usable. Tests: pytest against Postgres with a fixture of
 Miniflux's tables, and scripted Chrome runs against a real Miniflux 2.3.6 and stock Nextflux.
+
+**Built 2026-12-17: O1–O4**, checked end to end in Chrome against a real Miniflux 2.3.6 and stock
+Nextflux, on desktop and a phone-sized touch screen. Not built yet from this plan: opening the
+original when Nextflux hasn't synced a post (Nextflux shows its own "Article not found" with "Back to
+list" instead), and the self-pause hasn't been seen against a real Nextflux change.
 
 **O1 · Front door**
 - Move niceflux's own routes under `/niceflux/`; the pass-through proxy to `NEXTFLUX_UPSTREAM`, with

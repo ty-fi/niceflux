@@ -25,11 +25,18 @@ class MinifluxClient:
         resp.raise_for_status()
         return resp.json()
 
-    async def check_login(self, username: str, password: str) -> dict | None:
-        """The user for these credentials, or None if Miniflux refuses them (decision 015)."""
-        async with httpx.AsyncClient(base_url=self._base_url, auth=(username, password),
-                                     headers={"User-Agent": USER_AGENT}, timeout=self._timeout,
-                                     transport=self._transport) as client:
+    async def check_login(self, username: str | None = None, password: str | None = None,
+                          token: str | None = None) -> dict | None:
+        """The user for these credentials (a username and password, or an API token), or None if
+        Miniflux refuses them (decisions 015, 026)."""
+        headers = {"User-Agent": USER_AGENT}
+        auth = None
+        if token:
+            headers["X-Auth-Token"] = token
+        else:
+            auth = (username or "", password or "")
+        async with httpx.AsyncClient(base_url=self._base_url, auth=auth, headers=headers,
+                                     timeout=self._timeout, transport=self._transport) as client:
             resp = await client.get("/v1/me")
         if resp.status_code in (401, 403):
             return None

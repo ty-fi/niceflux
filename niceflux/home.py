@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from datetime import datetime, timedelta, timezone
 
 from psycopg_pool import AsyncConnectionPool
@@ -61,6 +62,15 @@ async def build_home(pool: AsyncConnectionPool, settings: Settings, user_id: int
         })
 
     faves.sort(key=lambda b: b["latest_at"], reverse=True)
+
+    # Faves posts are drawn as Nextflux's own cards (024): add a text preview and an image.
+    cards = await miniflux_db.post_cards(pool, user_id, [p["id"] for b in faves for p in b["posts"]])
+    for blog in faves:
+        for post in blog["posts"]:
+            extra = cards.get(post["id"], {})
+            post["feed_title"] = blog["title"]
+            post["preview"] = html.unescape(extra.get("preview") or "").strip()
+            post["image"] = extra.get("image")
     following.sort(key=lambda b: (
         b["latest"] is None,
         not b["unread"],

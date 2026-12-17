@@ -1,7 +1,5 @@
 """Home (design.md §4.2), the reader, layers and the manual sync."""
 
-from niceflux.content import clean
-
 from conftest import FakeMiniflux, ago, sign_in
 
 
@@ -46,7 +44,7 @@ def test_home_layout(miniflux, make_app):
     finish_setup(miniflux)
     sign_in(client)
 
-    home = client.get("/api/home").json()
+    home = client.get("/niceflux/api/home").json()
 
     assert [(b["title"], [p["title"] for p in b["posts"]]) for b in home["faves"]] == [
         ("Pell's Almanac", ["Lighthouses", "Fog signals"])]
@@ -64,38 +62,36 @@ def test_home_layout(miniflux, make_app):
     assert home["needs_setup"] is False and home["synced_at"]
 
 
-def test_reader_content_is_cleaned_and_links_to_nextflux(miniflux, make_app):
+def test_faves_posts_carry_card_details(miniflux, make_app):
     me = miniflux.user()
-    fake = FakeMiniflux(me)
-    fake.entries[7] = {
-        "id": 7, "feed_id": 3, "status": "unread", "title": "Hi", "url": "https://blog.example/hi",
-        "published_at": "2026-12-16T10:00:00Z", "reading_time": 4, "feed": {"title": "Blog"},
-        "content": '<p onclick="x()">Hello <script>alert(1)</script><img src="http://miniflux/proxy/abc"></p>',
-    }
-    client = make_app(fake, nextflux_url="https://nextflux.example")
+    feed = miniflux.feed(me, miniflux.category(me), "Pell's Almanac")
+    miniflux.conn.execute(
+        "INSERT INTO public.entries (user_id, feed_id, hash, published_at, title, url, content) VALUES "
+        "(%s, %s, 'c1', now() - interval '1 hour', 'Lighthouses', 'https://x/1', %s)",
+        (me, feed, '<p>Keepers were <b>paid</b> less than cooks.</p><img src="http://plain/a.png">'
+                   '<img src="https://secure/b.png">'))
+    client = make_app(FakeMiniflux(me))
+    set_layer(miniflux, feed, "faves")
+    finish_setup(miniflux)
     sign_in(client)
 
-    post = client.get("/api/posts/7/content").json()
-    assert "script" not in post["content"] and "onclick" not in post["content"]
-    assert 'src="http://miniflux/proxy/abc"' in post["content"]
-    assert post["summary_only"] is True
-    assert post["nextflux_url"] == "https://nextflux.example/feed/3/article/7"
-    assert client.get("/api/posts/8/content").status_code == 404
+    post = client.get("/niceflux/api/home").json()["faves"][0]["posts"][0]
+    assert post["feed_title"] == "Pell's Almanac"
+    assert post["preview"] == "Keepers were paid less than cooks."
+    assert post["image"] == "https://secure/b.png"  # only https images: Nextflux is served over HTTPS
 
 
-def test_clean_keeps_reading_markup():
-    html = '<figure><img src="https://x/a.png" alt="a"><figcaption>c</figcaption></figure><pre><code>x</code></pre>'
-    assert clean(html) == html
-    assert 'rel="noopener noreferrer"' in clean('<a href="https://x">x</a>')
-    assert "javascript" not in clean('<a href="javascript:alert(1)">x</a>')
-
-
-def test_mark_read_goes_to_miniflux(miniflux, make_app):
-    fake = FakeMiniflux(miniflux.user())
-    client = make_app(fake)
+def test_post_details_for_the_reader_controls(miniflux, make_app):
+    me = miniflux.user()
+    feed = miniflux.feed(me, miniflux.category(me), "Halfway Proof")
+    entry = miniflux.entry(me, feed)
+    client = make_app(FakeMiniflux(me))
+    set_layer(miniflux, feed, "faves")
     sign_in(client)
-    assert client.post("/api/posts/read", json={"entry_ids": [5]}).status_code == 200
-    assert fake.writes() == [("PUT", "/v1/entries", {"entry_ids": [5], "status": "read"})]
+
+    assert client.get(f"/niceflux/api/posts/{entry}").json() == {
+        "id": entry, "feed_id": feed, "feed_title": "Halfway Proof", "layer": "faves", "rating": None}
+    assert client.get("/niceflux/api/posts/99999").status_code == 404
 
 
 def test_layer_changes_pause_and_resume_in_miniflux(miniflux, make_app):
@@ -105,17 +101,17 @@ def test_layer_changes_pause_and_resume_in_miniflux(miniflux, make_app):
     client = make_app(fake)
     sign_in(client)
 
-    assert client.put(f"/api/feeds/{feed}/layer", json={"layer": "faves"}).json()["previous"] == "following"
-    client.put(f"/api/feeds/{feed}/layer", json={"layer": "paused"})
-    client.put(f"/api/feeds/{feed}/layer", json={"layer": "faves"})
+    assert client.put(f"/niceflux/api/feeds/{feed}/layer", json={"layer": "faves"}).json()["previous"] == "following"
+    client.put(f"/niceflux/api/feeds/{feed}/layer", json={"layer": "paused"})
+    client.put(f"/niceflux/api/feeds/{feed}/layer", json={"layer": "faves"})
 
     assert fake.writes() == [("PUT", f"/v1/feeds/{feed}", {"disabled": True}),
                              ("PUT", f"/v1/feeds/{feed}", {"disabled": False})]
     row = miniflux.conn.execute(
         "SELECT layer, layer_source FROM niceflux.feeds WHERE miniflux_feed_id = %s", (feed,)).fetchone()
     assert row == ("faves", "manual")
-    assert client.put(f"/api/feeds/{feed}/layer", json={"layer": "front"}).status_code == 422
-    assert client.put("/api/feeds/999/layer", json={"layer": "faves"}).status_code == 404
+    assert client.put(f"/niceflux/api/feeds/{feed}/layer", json={"layer": "front"}).status_code == 422
+    assert client.put("/niceflux/api/feeds/999/layer", json={"layer": "faves"}).status_code == 404
 
 
 def test_manual_sync_asks_miniflux_at_most_once_a_minute(miniflux, make_app):
@@ -123,8 +119,8 @@ def test_manual_sync_asks_miniflux_at_most_once_a_minute(miniflux, make_app):
     client = make_app(fake)
     sign_in(client)
 
-    assert client.post("/api/sync").json()["refreshed"] is True
-    assert client.post("/api/sync").json()["refreshed"] is False
+    assert client.post("/niceflux/api/sync").json()["refreshed"] is True
+    assert client.post("/niceflux/api/sync").json()["refreshed"] is False
     assert [c for c in fake.writes() if c[1] == "/v1/feeds/refresh"] == [("PUT", "/v1/feeds/refresh", None)]
 
 
@@ -137,6 +133,6 @@ def test_curate_lists_every_feed_with_layer_and_hidden_flag(miniflux, make_app):
     client = make_app(FakeMiniflux(me))
     sign_in(client)
 
-    feeds = {f["feed_id"]: f for f in client.get("/api/curate").json()["feeds"]}
+    feeds = {f["feed_id"]: f for f in client.get("/niceflux/api/curate").json()["feeds"]}
     assert feeds[a]["layer"] == "following" and feeds[a]["last_post_at"]
     assert feeds[h]["hidden"] is True and feeds[h]["last_post_at"] is None

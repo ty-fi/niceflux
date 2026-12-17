@@ -1,0 +1,209 @@
+/* niceflux overlay. Uses Nextflux's own CSS variables so its themes and dark mode carry over.
+   Everything is prefixed nf- so nothing collides with Nextflux. */
+
+.nf-icon { display: inline-flex; align-items: center; justify-content: center; }
+.nf-icon svg { width: 1rem; height: 1rem; }
+.nf-icon svg.size-3 { width: .75rem; height: .75rem; }
+.nf-icon svg.size-3\.5 { width: .875rem; height: .875rem; }
+
+/* ---- sidebar item ---- */
+.nf-group { padding-bottom: 0 !important; }
+.nf-item { cursor: pointer; }
+.nf-item .nf-gear { margin-left: auto; display: inline-flex; padding: 2px; border-radius: 6px; opacity: .55; }
+.nf-item .nf-gear:hover { opacity: 1; background: var(--muted); }
+.nf-item.nf-off { opacity: .55; }
+/* While niceflux is showing, Nextflux's own highlighted item steps back. */
+html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item) {
+  background: transparent !important; font-weight: inherit !important;
+}
+
+/* ---- the panel over Nextflux's article column ---- */
+.nf-panel {
+  position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column;
+  color: var(--foreground); font-family: var(--font-sans, inherit);
+}
+.nf-header {
+  display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 8px; margin: 0 8px;
+  border-bottom: 1px solid var(--border); padding-top: max(8px, env(safe-area-inset-top));
+}
+.nf-titles { flex: 1; min-width: 0; display: grid; line-height: 1.2; }
+.nf-title { font-weight: 600; font-size: .875rem; }
+.nf-sub { font-size: .75rem; color: var(--muted-foreground); opacity: .6; }
+.nf-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem;
+  border-radius: 9999px; border: 0; background: transparent; color: inherit; cursor: pointer;
+}
+.nf-btn:hover { background: var(--muted); }
+.nf-btn[disabled] { opacity: .5; }
+.nf-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 84px; overscroll-behavior: contain; }
+.nf-loading, .nf-empty { color: var(--muted-foreground); font-size: .875rem; padding: 24px 8px; text-align: center; }
+.nf-sec {
+  color: var(--muted-foreground); font-size: .6875rem; letter-spacing: .08em; text-transform: uppercase;
+  padding: 14px 8px 4px;
+}
+.nf-muted { color: var(--muted-foreground); }
+
+/* Faves cards use Nextflux's own classes; these fill the gaps. */
+.nf-card .nf-feed-icon, .nf-line .nf-feed-icon { color: #888; }
+.nf-clamp-3 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; word-break: break-word; }
+.nf-clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-word; }
+.nf-card.nf-selected { box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+
+/* Following: one line per blog. */
+.nf-line { padding: 8px; border-radius: .75rem; cursor: pointer; }
+.nf-line:hover, .nf-line.nf-selected { background: color-mix(in oklab, var(--popover) 70%, transparent); }
+.nf-line-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.nf-line-name { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: .9rem; min-width: 0; }
+.nf-line-age { color: var(--muted-foreground); font-size: .75rem; white-space: nowrap; }
+.nf-line-sub { color: var(--muted-foreground); font-size: .8125rem; padding-left: 26px; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nf-line.nf-faded { opacity: .5; }
+.nf-line.nf-quiet { cursor: default; }
+.nf-star { color: var(--muted-foreground); font-size: .75rem; }
+
+/* Digests and Stream rows. */
+.nf-digest-row { display: flex; justify-content: space-between; padding: 10px 8px; border-radius: .75rem; cursor: pointer; font-size: .9rem; }
+.nf-digest-row:hover { background: color-mix(in oklab, var(--popover) 70%, transparent); }
+.nf-digest-head { padding: 8px 8px 0; }
+.nf-digest-title { font-weight: 600; font-size: 1rem; margin-top: 6px; }
+.nf-digest-head .nf-muted { font-size: .75rem; }
+.nf-back { display: inline-flex; align-items: center; gap: 2px; border: 0; background: none; color: var(--muted-foreground); font-size: .8125rem; cursor: pointer; padding: 0; }
+.nf-row { padding: 8px; border-radius: .75rem; cursor: pointer; touch-action: pan-y; transition: transform .15s ease; }
+.nf-row:hover, .nf-row.nf-selected { background: color-mix(in oklab, var(--popover) 70%, transparent); }
+.nf-row-meta { display: flex; justify-content: space-between; gap: 8px; color: var(--muted-foreground); font-size: .75rem; }
+.nf-row-feed { font-weight: 700; }
+.nf-row-title { font-weight: 600; font-size: .9375rem; margin-top: 2px; }
+.nf-row.nf-read .nf-row-title { color: var(--muted-foreground); font-weight: 500; }
+.nf-card { touch-action: pan-y; transition: transform .15s ease; }
+.nf-swiping { transition: none !important; }
+@media (hover: none) {
+  .nf-card, .nf-row, .nf-line { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+}
+
+/* The floating bar: Home · Digests · Stream (024). */
+.nf-bar-wrap { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center;
+  padding-bottom: max(12px, env(safe-area-inset-bottom)); pointer-events: none; }
+.nf-bar { pointer-events: auto; padding: 4px; gap: 2px; display: inline-flex; }
+.nf-tab {
+  display: inline-flex; align-items: center; gap: 5px; height: 1.6rem; padding: 0 .8rem; border: 0; border-radius: 9999px;
+  background: transparent; color: var(--muted-foreground); font-size: .75rem; cursor: pointer;
+}
+.nf-tab:hover { color: var(--foreground); }
+.nf-tab[aria-selected="true"] { background: var(--primary); color: var(--primary-foreground); }
+
+/* Sign-in fallback (026). */
+.nf-signin { display: grid; gap: 10px; padding: 24px 8px; max-width: 320px; margin: 0 auto; font-size: .875rem; }
+.nf-signin input { padding: 8px 10px; border-radius: .6rem; border: 1px solid var(--border); background: var(--background); color: var(--foreground); font: inherit; }
+.nf-error { color: #d14343; font-size: .8125rem; min-height: 1em; }
+
+.nf-primary, .nf-secondary {
+  border-radius: 9999px; padding: 6px 14px; font: inherit; font-size: .8125rem; cursor: pointer; white-space: nowrap;
+}
+.nf-primary { background: var(--primary); color: var(--primary-foreground); border: 1px solid var(--primary); }
+.nf-secondary { background: transparent; color: var(--foreground); border: 1px solid var(--border); }
+.nf-primary[disabled], .nf-secondary[disabled] { opacity: .5; }
+
+/* ---- menus and toasts, in Nextflux's style ---- */
+.nf-menu {
+  position: fixed; z-index: 60; min-width: 220px; padding: 4px; border-radius: .9rem;
+  background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .18);
+}
+.nf-menu-item {
+  display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-radius: .6rem;
+  background: none; color: inherit; font: inherit; font-size: .875rem; cursor: pointer;
+}
+.nf-menu-item:hover { background: var(--accent); }
+.nf-sheet-wrap { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, .3); display: flex; align-items: flex-end; }
+.nf-sheet {
+  width: 100%; background: var(--popover); color: var(--popover-foreground); border-radius: 1.2rem 1.2rem 0 0;
+  padding: 8px 8px max(16px, env(safe-area-inset-bottom));
+}
+.nf-sheet .nf-menu-item { padding: 14px 16px; font-size: 1rem; }
+.nf-toast {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: max(72px, calc(env(safe-area-inset-bottom) + 60px));
+  z-index: 70; display: flex; gap: 14px; align-items: center; padding: 10px 14px; border-radius: .9rem;
+  background: var(--popover); color: var(--popover-foreground); border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .18); font-size: .875rem; max-width: calc(100% - 32px);
+  width: max-content;
+}
+.nf-toast-action { border: 0; background: none; color: var(--primary); font-weight: 600; cursor: pointer; font: inherit; font-weight: 600; }
+.nf-paused {
+  position: fixed; left: 12px; bottom: 12px; z-index: 70; display: flex; gap: 8px; align-items: center;
+  padding: 6px 8px 6px 12px; border-radius: 9999px; font-size: .75rem;
+  background: var(--popover); color: var(--muted-foreground); border: 1px solid var(--border);
+}
+.nf-paused button { border: 0; background: none; color: inherit; cursor: pointer; display: inline-flex; }
+
+/* ---- reader controls (025) ---- */
+.nf-rate.nf-on { color: var(--primary); }
+.nf-rate.nf-on svg { fill: color-mix(in oklab, var(--primary) 25%, transparent); }
+.nf-chip {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1px 6px 1px 8px;
+  border: 1px solid var(--border); border-radius: 9999px; font-size: .75rem; font-weight: 600;
+  color: var(--foreground); background: var(--background); cursor: pointer; white-space: nowrap;
+}
+.nf-chip:hover { background: var(--muted); }
+.nf-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); display: inline-block; }
+
+/* ---- the feed strip (023) ---- */
+.nf-strip {
+  margin: 8px 8px 4px; padding: 8px 10px; border-radius: .9rem; background: var(--popover);
+  color: var(--foreground); font-size: .8125rem; box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+}
+.nf-strip .nf-chip { margin-left: 0; }
+.nf-strip-line { display: flex; align-items: center; gap: 8px; }
+.nf-strip-line .nf-muted { margin-left: auto; font-size: .75rem; }
+.nf-strip-toggle { border: 0; background: none; color: var(--muted-foreground); cursor: pointer; display: inline-flex; padding: 2px; }
+.nf-flip svg { transform: rotate(180deg); }
+.nf-squares { display: inline-flex; gap: 3px; }
+.nf-sq { width: 10px; height: 10px; border-radius: 3px; display: block; background: var(--muted); }
+.nf-sq-read { background: var(--primary); }
+.nf-sq-bulk { background: transparent; border: 1.5px solid color-mix(in oklab, var(--primary) 55%, transparent); }
+.nf-sq-dismissed { background: repeating-linear-gradient(135deg, var(--muted) 0 2px, var(--muted-foreground) 2px 3px); }
+.nf-strip-detail { margin-top: 8px; display: grid; gap: 8px; color: var(--muted-foreground); }
+.nf-seg { display: flex; background: var(--muted); border-radius: .7rem; padding: 2px; }
+.nf-seg button { flex: 1; border: 0; background: none; padding: 5px 0; border-radius: .55rem; font: inherit; font-size: .75rem; color: var(--muted-foreground); cursor: pointer; }
+.nf-seg button.nf-on { background: var(--background); color: var(--foreground); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
+.nf-link { color: var(--primary); text-decoration: none; }
+.nf-strip-sugg { color: var(--foreground); border-top: 1px solid var(--border); padding-top: 8px; }
+
+/* ---- the settings window (027) ---- */
+.nf-win-wrap { position: fixed; inset: 0; z-index: 55; background: rgba(0, 0, 0, .35); display: flex; align-items: center; justify-content: center; }
+.nf-win {
+  position: relative; display: flex; width: min(920px, calc(100% - 48px)); height: min(680px, calc(100% - 48px));
+  background: var(--background); color: var(--foreground); border-radius: 1.2rem; overflow: hidden;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .3); font-size: .875rem; font-family: var(--font-sans, inherit);
+}
+.nf-win-nav { width: 190px; flex: none; padding: 16px 10px; background: var(--sidebar, var(--muted)); border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+.nf-win-brand { display: flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: .75rem; padding: 0 8px 12px; }
+.nf-win-tab { text-align: left; padding: 8px 10px; border: 0; border-radius: .7rem; background: none; color: inherit; font: inherit; cursor: pointer; }
+.nf-win-tab:hover { background: var(--muted); }
+.nf-win-tab.nf-on { background: var(--accent); font-weight: 600; }
+.nf-win-body { flex: 1; min-width: 0; overflow-y: auto; padding: 20px 24px 24px; }
+.nf-win-body h2 { font-size: 1.15rem; margin: 0 0 4px; }
+.nf-win-body > p { margin: 0 0 12px; font-size: .8125rem; }
+.nf-win-close { position: absolute; top: 10px; right: 10px; border: 0; background: none; color: var(--muted-foreground); cursor: pointer; padding: 6px; border-radius: 9999px; display: inline-flex; z-index: 2; }
+.nf-win-close:hover { background: var(--muted); }
+.nf-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.nf-filters button { border: 1px solid var(--border); border-radius: 9999px; padding: 3px 10px; background: none; color: var(--muted-foreground); font: inherit; font-size: .75rem; cursor: pointer; }
+.nf-filters button.nf-on { background: var(--foreground); color: var(--background); border-color: var(--foreground); }
+.nf-win-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.nf-win-row.nf-faded { opacity: .5; }
+.nf-win-what { flex: 1; min-width: 0; }
+.nf-win-what b { font-weight: 600; }
+.nf-win-what small { display: block; color: var(--muted-foreground); font-size: .75rem; margin-top: 1px; }
+.nf-win-row select { border: 1px solid var(--border); border-radius: .6rem; padding: 4px 8px; background: var(--background); color: var(--foreground); font: inherit; font-size: .8125rem; }
+.nf-icon-btn { border: 0; background: none; color: var(--muted-foreground); cursor: pointer; padding: 6px; border-radius: 9999px; display: inline-flex; }
+.nf-icon-btn:hover { background: var(--muted); color: var(--foreground); }
+.nf-win-foot { position: sticky; bottom: -24px; display: flex; justify-content: flex-end; gap: 8px; padding: 14px 0 0; background: var(--background); margin-top: 12px; }
+.nf-win-body .nf-sec { padding-left: 0; }
+@media (max-width: 767px) {
+  .nf-win-wrap { align-items: stretch; }
+  .nf-win { width: 100%; height: 100%; border-radius: 0; flex-direction: column; }
+  .nf-win-nav { width: auto; flex-direction: row; padding: max(12px, env(safe-area-inset-top)) 48px 8px 10px; border-right: 0; border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .nf-win-brand { display: none; }
+  .nf-win-body { padding: 16px; }
+  .nf-win-row { flex-wrap: wrap; }
+  .nf-win-row .nf-win-what { flex-basis: 100%; }
+}

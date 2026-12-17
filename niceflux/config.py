@@ -25,8 +25,8 @@ class Settings:
     database_url: str
     miniflux_url: str
     miniflux_api_key: str
-    nextflux_url: str | None = None
-    linkflux_url: str | None = None
+    nextflux_upstream: str | None = None    # where the stock Nextflux container answers (028)
+    overlay: bool = True                    # NICEFLUX_OVERLAY=off: a pure pass-through
     faves_recent_posts: int = 3
     faves_days: int = 7
     stream_days: int = 2
@@ -42,8 +42,8 @@ class Settings:
             database_url=_str("DATABASE_URL"),
             miniflux_url=_url("MINIFLUX_URL"),
             miniflux_api_key=_str("MINIFLUX_API_KEY"),
-            nextflux_url=_url("NEXTFLUX_URL"),
-            linkflux_url=_url("LINKFLUX_URL"),
+            nextflux_upstream=_url("NEXTFLUX_UPSTREAM"),
+            overlay=(_str("NICEFLUX_OVERLAY", "on") or "on").lower() not in ("off", "0", "false", "no"),
             faves_recent_posts=_int("FAVES_RECENT_POSTS", 3),
             faves_days=_int("FAVES_DAYS", 7),
             stream_days=_int("STREAM_DAYS", 2),

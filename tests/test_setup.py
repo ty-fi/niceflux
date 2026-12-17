@@ -48,9 +48,9 @@ def test_proposals_from_miniflux_history(miniflux, make_app):
 
     client = make_app(FakeMiniflux(me))
     sign_in(client)
-    assert client.get("/api/home").json()["needs_setup"] is True
+    assert client.get("/niceflux/api/home").json()["needs_setup"] is True
 
-    data = client.get("/api/setup").json()
+    data = client.get("/niceflux/api/setup").json()
     proposed = {f["feed_id"]: (f["proposed"], f["reason"]) for f in data["feeds"]}
     assert proposed == {
         fave: ("faves", "You read its last 5 posts"),
@@ -73,7 +73,7 @@ def test_apply_moves_feeds_backfills_reads_and_finishes_setup(miniflux, make_app
     client = make_app(fake)
     sign_in(client)
 
-    result = client.post("/api/setup", json={"feeds": [
+    result = client.post("/niceflux/api/setup", json={"feeds": [
         {"feed_id": a, "layer": "faves"}, {"feed_id": b, "layer": "paused"}]}).json()
 
     assert result == {"moved": 2, "reads_logged": 4}
@@ -83,7 +83,7 @@ def test_apply_moves_feeds_backfills_reads_and_finishes_setup(miniflux, make_app
     assert ("PUT", f"/v1/feeds/{b}", {"disabled": True}) in fake.writes()  # paused in Miniflux too
     log = dict(miniflux.conn.execute("SELECT feed_id, bool_and(bulk) FROM niceflux.miniflux_read_log GROUP BY 1"))
     assert log == {a: False, b: True}
-    assert client.get("/api/home").json()["needs_setup"] is False
+    assert client.get("/niceflux/api/home").json()["needs_setup"] is False
 
 
 def test_setup_rejects_unknown_layers(miniflux, make_app):
@@ -91,4 +91,4 @@ def test_setup_rejects_unknown_layers(miniflux, make_app):
     feed = miniflux.feed(me, miniflux.category(me), "A")
     client = make_app(FakeMiniflux(me))
     sign_in(client)
-    assert client.post("/api/setup", json={"feeds": [{"feed_id": feed, "layer": "front"}]}).status_code == 422
+    assert client.post("/niceflux/api/setup", json={"feeds": [{"feed_id": feed, "layer": "front"}]}).status_code == 422

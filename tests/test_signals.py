@@ -17,7 +17,7 @@ def test_dismiss_marks_read_in_one_call_and_logs_skips(miniflux, make_app):
     client = make_app(fake)
     sign_in(client)
 
-    response = client.post("/api/dismiss", json={"posts": [{"id": 5, "feed_id": 1}, {"id": 6, "feed_id": 1}],
+    response = client.post("/niceflux/api/dismiss", json={"posts": [{"id": 5, "feed_id": 1}, {"id": 6, "feed_id": 1}],
                                                  "source": "home"})
 
     assert response.status_code == 200
@@ -30,18 +30,20 @@ def test_dismiss_marks_read_in_one_call_and_logs_skips(miniflux, make_app):
 
 def test_rating_set_change_and_clear(miniflux, make_app):
     fake = FakeMiniflux(miniflux.user())
-    fake.entries[9] = {"id": 9, "feed_id": 2, "status": "unread", "title": "t", "url": "https://x", "content": "<p>x</p>"}
+    feed = miniflux.feed(fake.user_id, miniflux.category(fake.user_id), "A")
+    entry = miniflux.entry(fake.user_id, feed)
     client = make_app(fake)
     sign_in(client)
 
-    client.put("/api/posts/9/rating", json={"rating": 1, "feed_id": 2})
-    assert client.get("/api/posts/9/content").json()["rating"] == 1
-    client.put("/api/posts/9/rating", json={"rating": -1, "feed_id": 2})
-    assert client.get("/api/posts/9/content").json()["rating"] == -1
-    client.put("/api/posts/9/rating", json={"rating": 0, "feed_id": 2})
-    assert client.get("/api/posts/9/content").json()["rating"] is None
+    rating = lambda: client.get(f"/niceflux/api/posts/{entry}").json()["rating"]  # noqa: E731
+    client.put(f"/niceflux/api/posts/{entry}/rating", json={"rating": 1, "feed_id": feed})
+    assert rating() == 1
+    client.put(f"/niceflux/api/posts/{entry}/rating", json={"rating": -1, "feed_id": feed})
+    assert rating() == -1
+    client.put(f"/niceflux/api/posts/{entry}/rating", json={"rating": 0, "feed_id": feed})
+    assert rating() is None
     assert [e[3] for e in events(miniflux) if e[1] == "rate"] == [1, -1, 0]
-    assert client.put("/api/posts/9/rating", json={"rating": 5, "feed_id": 2}).status_code == 422
+    assert client.put(f"/niceflux/api/posts/{entry}/rating", json={"rating": 5, "feed_id": feed}).status_code == 422
 
 
 def test_app_events_and_post_state(miniflux, make_app):
@@ -55,7 +57,7 @@ def test_app_events_and_post_state(miniflux, make_app):
         {"kind": "dismiss", "entry_id": 3, "feed_id": 1},       # only the server logs dismisses
         {"kind": "open", "entry_id": 4, "feed_id": 1, "source": "nowhere"},
     ]}
-    assert client.post("/api/events", json=body).json() == {"stored": 4}
+    assert client.post("/niceflux/api/events", json=body).json() == {"stored": 4}
 
     assert events(miniflux) == [(3, "open", "digest", None), (3, "read_time", "digest", 12000),
                                 (3, "read_time", None, 3000), (4, "open", None, None)]
