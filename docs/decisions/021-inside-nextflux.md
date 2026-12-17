@@ -13,7 +13,8 @@ model to Nextflux. Other Miniflux frontends were no easier to build on (similar 
 
 niceflux adds itself to **stock Nextflux**, without forking it:
 
-- **A niceflux group in Nextflux's sidebar**, above "Articles": Home, Stream, Digests. Picking one
+- **A niceflux group in Nextflux's sidebar**, above "Articles": Home, Stream, Digests. *(Refined in
+  024: one sidebar item, with Home · Digests · Stream in Nextflux's floating bar.)* Picking one
   fills Nextflux's article column with niceflux's list, styled like Nextflux's cards. On a phone the
   group is in Nextflux's drawer, and the list fills the screen.
 - **Posts open in Nextflux's own reader.** niceflux's lists navigate Nextflux to

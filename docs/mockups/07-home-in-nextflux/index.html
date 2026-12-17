@@ -1,0 +1,193 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>07 Home inside Nextflux</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; background: #d9d9d9; color: #111; padding: 28px; width: 2000px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .intro { color: #444; font-size: 14px; margin-bottom: 22px; max-width: 1900px; }
+  .row { display: flex; gap: 30px; align-items: flex-start; }
+  .col { width: 600px; }
+  .olabel { font-weight: 700; font-size: 18px; margin-bottom: 4px; }
+  .osub { color: #444; font-size: 13.5px; margin-bottom: 12px; min-height: 110px; }
+  .cap { font-size: 12.5px; color: #555; font-weight: 600; margin: 0 0 6px 2px; }
+
+  /* desktop crop: Nextflux sidebar + article column, the reader peeking at the right */
+  .shot { position: relative; width: 600px; height: 900px; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15);
+          background: #f1f1f1 url(nx-2-article.png) 0 0 / 1440px 900px no-repeat; }
+  .side { position: absolute; left: 0; top: 0; width: 256px; height: 900px; background: #f1f1f1; padding: 10px 8px; }
+  .brand { display: flex; gap: 8px; align-items: center; padding: 4px 8px 18px; }
+  .brand b { font-size: 14px; } .brand small { display: block; color: #888; font-size: 12px; }
+  .grp { color: #777; font-size: 12.5px; padding: 10px 8px 6px; }
+  .it { display: flex; justify-content: space-between; padding: 8px 8px; border-radius: 8px; font-size: 14.5px; }
+  .it span { color: #999; font-size: 12.5px; }
+  .it.on { background: #e2e2e2; font-weight: 600; }
+  .it.chev::before { content: "›"; color: #999; margin-right: 10px; }
+  .colm { position: absolute; left: 258px; top: 0; width: 334px; height: 900px; background: #f1f1f1; overflow: hidden; }
+  .phone { position: relative; width: 390px; height: 844px; border-radius: 30px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15); background: #f1f1f1; }
+  .phone .colm { left: 0; width: 390px; height: 844px; padding-top: 30px; box-sizing: border-box; }
+
+  /* Nextflux-like pieces */
+  .head { display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px; border-bottom: 1px solid #e3e3e3; }
+  .head .pi { width: 20px; height: 18px; border: 1.8px solid #555; border-radius: 4px; position: relative; }
+  .head .pi::after { content: ""; position: absolute; left: 5px; top: 0; bottom: 0; border-left: 1.8px solid #555; }
+  .head b { display: block; font-size: 14.5px; } .head small { color: #888; font-size: 12.5px; }
+  .head .sp { flex: 1; }
+  .ico { width: 18px; height: 18px; border: 1px solid #ddd; border-radius: 5px; background: #fff; display: inline-flex; align-items: center; justify-content: center; vertical-align: -4px; margin-right: 6px; }
+  .ico::after { content: ""; width: 7px; height: 7px; border-top: 2px solid #999; border-right: 2px solid #999; border-radius: 0 7px 0 0; transform: rotate(0deg); }
+  .card { padding: 12px 16px; }
+  .card.sel { background: #fff; border-radius: 12px; margin: 0 8px; padding: 12px 8px; box-shadow: 0 1px 3px rgba(0,0,0,.07); }
+  .src { display: flex; justify-content: space-between; color: #666; font-size: 12.5px; font-weight: 600; }
+  .src span { font-weight: 400; color: #888; }
+  .t { font-weight: 650; font-size: 16px; margin: 6px 0 4px; line-height: 1.3; }
+  .m { color: #888; font-size: 12.5px; }
+  .ex { color: #777; font-size: 13px; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .img { height: 120px; border-radius: 10px; background: #9a9a9a; margin-top: 8px; }
+  .sec { color: #888; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 14px 16px 4px; display: flex; justify-content: space-between; }
+  .bl { padding: 9px 16px; border-bottom: 1px solid #e6e6e6; }
+  .bl .top { display: flex; justify-content: space-between; font-weight: 650; font-size: 14.5px; }
+  .bl .top span { font-weight: 400; color: #888; font-size: 12.5px; }
+  .bl .sub { color: #666; font-size: 13px; margin-top: 2px; padding-left: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bl.faded { opacity: .5; }
+  .post { margin: 5px 0 0 24px; padding: 2px 0 2px 9px; border-left: 2.5px solid #2b59d9; font-weight: 600; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
+  .post span { color: #888; font-weight: 400; font-size: 12px; white-space: nowrap; }
+  .quiet { display: flex; justify-content: space-between; padding: 11px 16px; color: #888; font-size: 13px; border-bottom: 1px solid #e6e6e6; }
+  .dcard { margin: 12px 12px; background: #fff; border-radius: 12px; padding: 10px 12px; box-shadow: 0 1px 3px rgba(0,0,0,.06); font-size: 14px; }
+  .dcard b { display: block; margin-bottom: 4px; font-size: 13px; color: #555; }
+  .dcard div { display: flex; justify-content: space-between; padding: 3px 0; } .dcard div span { color: #999; }
+  .sugg { margin: 12px 12px; background: #fff; border-radius: 12px; padding: 10px 12px; font-size: 13.5px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .sugg small { color: #888; display: block; margin-top: 2px; }
+  .btns { display: flex; gap: 6px; margin-top: 8px; } .btns span { border: 1px solid #ccc; border-radius: 8px; padding: 3px 9px; font-size: 12.5px; }
+  .btns span.p { background: #2b59d9; color: #fff; border-color: #2b59d9; }
+  .dots { display: flex; gap: 4px; margin-top: 8px; } .dots i { width: 6px; height: 6px; border-radius: 50%; background: #ccc; } .dots i.on { background: #555; }
+  .pillbar { position: absolute; left: 50%; transform: translateX(-50%); bottom: 18px; display: flex; gap: 2px; background: rgba(255,255,255,.92); border: 1px solid #e3e3e3; border-radius: 20px; padding: 3px; box-shadow: 0 4px 14px rgba(0,0,0,.1); font-size: 13px; }
+  .pillbar span { padding: 5px 12px; border-radius: 16px; color: #555; white-space: nowrap; }
+  .pillbar span.on { background: #2b59d9; color: #fff; }
+  .new { outline: 3px solid #e8590c; outline-offset: -3px; }
+</style></head><body>
+
+<h1>niceflux's Home inside Nextflux</h1>
+<p class="intro">What fills Nextflux's article column (desktop) or the screen (phone) when you pick <b>niceflux → Home</b> in the sidebar or drawer. Same content in all three (decision 003): Faves blogs with their unread posts, Following one line per blog, the Stream line, this week's digests, one suggestion. No unread counts. Posts open in Nextflux's reader. They differ in how much they look like Nextflux and how much like a list of blogs. Test feeds, not yours.</p>
+
+<div class="row">
+<!-- ====================== A ====================== -->
+<div class="col">
+  <div class="olabel">A · Nextflux's cards for Faves, lines for the rest</div>
+  <div class="osub">Faves posts use Nextflux's own article card (feed, title, time, excerpt, image), so the top of Home reads like Nextflux. Following is compact: one line per blog. Then the Stream line, digests and the suggestion. Most "native", but Faves cards are tall, so Following starts lower and a busy day of Faves pushes it off screen.</div>
+  <div class="shot">
+    <div class="side">
+      <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16" stroke="#2b59d9" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="5" cy="19" r="1.8" fill="#2b59d9"/></svg><div><b>Nextflux</b><small>Today at 15:52</small></div></div>
+      <div class="grp">niceflux</div><div class="it on">Home</div><div class="it">Stream</div><div class="it">Digests</div>
+      <div class="grp">Articles</div><div class="it">All <span>206</span></div>
+      <div class="grp">Feeds</div><div class="it chev">Making <span>203</span></div><div class="it chev">Science <span>3</span></div>
+    </div>
+    <div class="colm new">
+      <div class="head"><span class="pi"></span><div><b>Home</b><small>niceflux</small></div><span class="sp"></span><span style="color:#777">↻</span></div>
+      <div class="sec">Faves</div>
+      <div class="card sel"><div class="src"><span style="font-weight:600;color:#666"><i class="ico"></i>Pell's Almanac</span><span>2 hours</span></div><div class="t">On the economics of lighthouse keeping</div><div class="m">◷ 2 min</div><div class="ex">For most of the nineteenth century a lighthouse keeper was paid less than a ship's cook…</div><div class="img"></div></div>
+      <div class="card"><div class="src"><span style="font-weight:600;color:#666"><i class="ico"></i>Pell's Almanac</span><span>5 hours</span></div><div class="t">Fog signals, ranked</div><div class="m">◷ 1 min</div><div class="ex">For most of the nineteenth century a lighthouse keeper was paid less…</div></div>
+      <div class="card"><div class="src"><span style="font-weight:600;color:#666"><i class="ico"></i>Halfway Proof</span><span>a day</span></div><div class="t">A lemma I keep forgetting</div><div class="m">◷ 1 min</div></div>
+      <div class="sec">Following</div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Tidepool Letters</span><span>3h</span></div><div class="sub">What the anemones know</div></div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Overgrown Index</span><span>2d</span></div><div class="sub">The case for fewer bookmarks</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ====================== B ====================== -->
+<div class="col">
+  <div class="olabel">B · A list of blogs</div>
+  <div class="osub">Every row is a blog, as in the standalone Home: a Faves blog shows its unread post titles under its name; a Following blog shows its latest title. Nextflux's feed icons, type and spacing, but no cards. Fits far more on screen and keeps niceflux's point (when each blog last posted, not a firehose of posts). Less like the rest of Nextflux.</div>
+  <div class="shot">
+    <div class="side">
+      <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16" stroke="#2b59d9" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="5" cy="19" r="1.8" fill="#2b59d9"/></svg><div><b>Nextflux</b><small>Today at 15:52</small></div></div>
+      <div class="grp">niceflux</div><div class="it on">Home</div><div class="it">Stream</div><div class="it">Digests</div>
+      <div class="grp">Articles</div><div class="it">All <span>206</span></div>
+      <div class="grp">Feeds</div><div class="it chev">Making <span>203</span></div><div class="it chev">Science <span>3</span></div>
+    </div>
+    <div class="colm new">
+      <div class="head"><span class="pi"></span><div><b>Home</b><small>niceflux</small></div><span class="sp"></span><span style="color:#777">↻</span></div>
+      <div class="sec">Faves</div>
+      <div class="bl" style="background:#fff;border-radius:12px;margin:0 8px;border:0;padding:10px 8px;box-shadow:0 1px 3px rgba(0,0,0,.07)"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Pell's Almanac</span><span>2h</span></div>
+        <div class="post">On the economics of lighthouse keeping <span>2 min</span></div><div class="post">Fog signals, ranked <span>1 min</span></div></div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Halfway Proof</span><span>1d</span></div><div class="post">A lemma I keep forgetting <span>1 min</span></div></div>
+      <div class="sec">Following</div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Tidepool Letters</span><span>3h</span></div><div class="sub">What the anemones know</div></div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Overgrown Index</span><span>2d</span></div><div class="sub">The case for fewer bookmarks</div></div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Summary Only Weekly</span><span>2d</span></div><div class="sub">A post that is only a teaser</div></div>
+      <div class="bl faded"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Long Division ★</span><span>6d</span></div><div class="sub">Teaching remainders, part 1</div></div>
+      <div class="quiet"><span>Stream · updated 1h ago</span><span>→</span></div>
+      <div class="dcard"><b>This week's digests</b><div>Science <span>4 →</span></div><div>Making <span>2 →</span></div></div>
+      <div class="sugg">Move <b>Tidepool Letters</b> to Faves?<small>You read its last 3 posts</small><div class="btns"><span class="p">Move</span><span>Not now</span><span>Never</span></div><div class="dots"><i class="on"></i><i></i><i></i></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ====================== C ====================== -->
+<div class="col">
+  <div class="olabel">C · One section at a time, switched in Nextflux's floating bar</div>
+  <div class="osub">On Home, Nextflux's floating bar (Starred · Unread · All) becomes <b>Faves · Following · Digests</b>. Faves shows Nextflux cards; Following shows one line per blog; Digests lists this week's. The suggestion card sits at the top of whichever section it's about. Feels the most built-in, and each section has room. But Faves and Following are never seen together, which loses Home's "everything at a glance".</div>
+  <div class="shot">
+    <div class="side">
+      <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16" stroke="#2b59d9" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="5" cy="19" r="1.8" fill="#2b59d9"/></svg><div><b>Nextflux</b><small>Today at 15:52</small></div></div>
+      <div class="grp">niceflux</div><div class="it on">Home</div><div class="it">Stream</div>
+      <div class="grp">Articles</div><div class="it">All <span>206</span></div>
+      <div class="grp">Feeds</div><div class="it chev">Making <span>203</span></div><div class="it chev">Science <span>3</span></div>
+    </div>
+    <div class="colm new">
+      <div class="head"><span class="pi"></span><div><b>Home · Following</b><small>niceflux</small></div><span class="sp"></span><span style="color:#777">↻</span></div>
+      <div class="sugg" style="margin-top:10px">Move <b>Tidepool Letters</b> to Faves?<small>You read its last 3 posts</small><div class="btns"><span class="p">Move</span><span>Not now</span><span>Never</span></div></div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Tidepool Letters</span><span>3h</span></div><div class="sub">What the anemones know</div></div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Overgrown Index</span><span>2d</span></div><div class="sub">The case for fewer bookmarks</div></div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Summary Only Weekly</span><span>2d</span></div><div class="sub">A post that is only a teaser</div></div>
+      <div class="bl faded"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Long Division ★</span><span>6d</span></div><div class="sub">Teaching remainders, part 1</div></div>
+      <div class="bl faded"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Clatter &amp; Hum</span><span>4d</span></div><div class="sub">Tuning a room with cardboard</div></div>
+      <div class="bl faded"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Lantern Slides</span><span>3d</span></div><div class="sub">Scanning my grandfather's glass plates</div></div>
+      <div class="pillbar"><span>★ Faves</span><span class="on">≡ Following</span><span>▤ Digests</span></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div style="height:30px"></div>
+<div class="olabel">The same three on a phone</div>
+<div class="osub" style="min-height:0">Home fills the screen under Nextflux's header; ☰ opens the drawer with the niceflux group.</div>
+<div class="row">
+  <div><div class="cap">A</div>
+    <div class="phone"><div class="colm">
+      <div class="head"><span class="pi"></span><div><b>Home</b><small>niceflux</small></div><span class="sp"></span><span style="color:#777">↻</span></div>
+      <div class="sec">Faves</div>
+      <div class="card"><div class="src"><span style="font-weight:600;color:#666"><i class="ico"></i>Pell's Almanac</span><span>2 hours</span></div><div class="t">On the economics of lighthouse keeping</div><div class="m">◷ 2 min</div><div class="ex">For most of the nineteenth century a lighthouse keeper was paid less than a ship's cook…</div><div class="img" style="height:160px"></div></div>
+      <div class="card"><div class="src"><span style="font-weight:600;color:#666"><i class="ico"></i>Pell's Almanac</span><span>5 hours</span></div><div class="t">Fog signals, ranked</div><div class="m">◷ 1 min</div><div class="ex">For most of the nineteenth century a lighthouse keeper…</div></div>
+      <div class="card"><div class="src"><span style="font-weight:600;color:#666"><i class="ico"></i>Halfway Proof</span><span>a day</span></div><div class="t">A lemma I keep forgetting</div><div class="m">◷ 1 min</div></div>
+      <div class="sec">Following</div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Tidepool Letters</span><span>3h</span></div><div class="sub">What the anemones know</div></div>
+    </div></div>
+  </div>
+  <div><div class="cap">B</div>
+    <div class="phone"><div class="colm">
+      <div class="head"><span class="pi"></span><div><b>Home</b><small>niceflux</small></div><span class="sp"></span><span style="color:#777">↻</span></div>
+      <div class="sec">Faves</div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Pell's Almanac</span><span>2h</span></div><div class="post">On the economics of lighthouse keeping <span>2 min</span></div><div class="post">Fog signals, ranked <span>1 min</span></div></div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Halfway Proof</span><span>1d</span></div><div class="post">A lemma I keep forgetting <span>1 min</span></div></div>
+      <div class="sec">Following</div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Tidepool Letters</span><span>3h</span></div><div class="sub">What the anemones know</div></div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Overgrown Index</span><span>2d</span></div><div class="sub">The case for fewer bookmarks</div></div>
+      <div class="bl"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Summary Only Weekly</span><span>2d</span></div><div class="sub">A post that is only a teaser</div></div>
+      <div class="bl faded"><div class="top"><span style="font-weight:650;color:#111;font-size:14.5px"><i class="ico"></i>Long Division ★</span><span>6d</span></div><div class="sub">Teaching remainders, part 1</div></div>
+      <div class="quiet"><span>Stream · updated 1h ago</span><span>→</span></div>
+      <div class="dcard"><b>This week's digests</b><div>Science <span>4 →</span></div><div>Making <span>2 →</span></div></div>
+      <div class="sugg">Move <b>Tidepool Letters</b> to Faves?<small>You read its last 3 posts</small><div class="btns"><span class="p">Move</span><span>Not now</span><span>Never</span></div></div>
+    </div></div>
+  </div>
+  <div><div class="cap">C (Faves selected)</div>
+    <div class="phone"><div class="colm">
+      <div class="head"><span class="pi"></span><div><b>Home · Faves</b><small>niceflux</small></div><span class="sp"></span><span style="color:#777">↻</span></div>
+      <div class="card"><div class="src"><span style="font-weight:600;color:#666"><i class="ico"></i>Pell's Almanac</span><span>2 hours</span></div><div class="t">On the economics of lighthouse keeping</div><div class="m">◷ 2 min</div><div class="ex">For most of the nineteenth century a lighthouse keeper was paid less than a ship's cook…</div><div class="img" style="height:160px"></div></div>
+      <div class="card"><div class="src"><span style="font-weight:600;color:#666"><i class="ico"></i>Pell's Almanac</span><span>5 hours</span></div><div class="t">Fog signals, ranked</div><div class="m">◷ 1 min</div><div class="ex">For most of the nineteenth century a lighthouse keeper…</div></div>
+      <div class="card"><div class="src"><span style="font-weight:600;color:#666"><i class="ico"></i>Halfway Proof</span><span>a day</span></div><div class="t">A lemma I keep forgetting</div><div class="m">◷ 1 min</div></div>
+      <div class="pillbar"><span class="on">★ Faves</span><span>≡ Following</span><span>▤ Digests</span></div>
+    </div></div>
+  </div>
+</div>
+
+</body></html>
