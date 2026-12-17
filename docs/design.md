@@ -1,7 +1,7 @@
 # niceflux: design spec
 
 Status: **designed, not built yet** · rewritten 2026-12-17 (step 10). Each decision is recorded in
-`docs/decisions/` (001–017), and the process is in `000-process-and-scope.md`. Where this spec and a
+`docs/decisions/` (001–018), and the process is in `000-process-and-scope.md`. Where this spec and a
 decision record disagree, the later decision wins; please fix the spec.
 
 niceflux is a companion app for [Miniflux](https://github.com/miniflux/v2). It's an installable web
@@ -34,6 +34,7 @@ argues this is the core design failure:
 | Writing to Miniflux | Through its API only: marking posts read, pausing or unsubscribing a feed (when you confirm). | 001, 004 |
 | Layers | Faves, Following, Background, Paused, and Stream beside them. Kept in niceflux only. | 004 |
 | Home | A list of blogs, not posts. No unread counts. | 003 |
+| Digests | One per Miniflux category per week, Sunday to Saturday. This week fills up, then becomes Last week. | 004, 018 |
 | Reading | In niceflux: two panes on desktop, full-screen on mobile. Open original is one tap away. | 005 |
 | Signals | Plain counts: reads (past a 10 s bounce guard), skips (dismisses and bulk reads), 👍/☹. No engagement score. | 006–010 |
 | Suggestions | niceflux suggests, you approve. Nothing moves without a tap. | 006 |
@@ -94,7 +95,7 @@ offers **Accept / Not now (30 days) / Never for this feed**.
 | Move | Suggested when | Record |
 |---|---|---|
 | Faves → Following | **3 posts in a row** leave Faves unread | 004 |
-| Following → Background | **About a month** without reading any of its posts | 004 |
+| Following → Background | A post has stayed **unread for 30 days**, with nothing from the blog read since it arrived | 018 |
 | Background → Paused | It **hasn't posted in 6 months** | 004 |
 | Following → Faves | Its **last 3 posts read in a row**, or **4 of its last 5** | 008 |
 | Background → Following | **2 of its posts read from a digest within 30 days** | 008 |
@@ -135,7 +136,7 @@ Top to bottom:
    then the rest by latest post, faded. Long, so it shows part at a time ("Show more").
    A blog with no posts left in the 180-day window shows as "nothing in 6 months" at the bottom.
 4. **Stream line:** "Stream · updated 4 min ago". Never a count.
-5. **Digests card:** this week's digests, one per category, and "Older weeks".
+5. **Digests card:** This week and Last week for each category, and "Older weeks".
 6. **One suggestion card** (§3.3).
 
 ### 4.3 Post rows (011)
@@ -169,8 +170,10 @@ blog and age. Read posts look read. Same row controls as §4.3.
 ### 4.6 Digests (004)
 
 One digest per Miniflux category per week, covering every feed in the category except Stream,
-Paused and hidden feeds. Posts are grouped by blog. Older weeks open from the card on Home, as far
-back as Miniflux still has posts (180 days). Opening a post from a digest records the source, for
+Paused and hidden feeds. Posts are grouped by blog. Weeks run **Sunday to Saturday** in your
+Miniflux profile's timezone (018). **This week** is partial and fills up as posts arrive; when
+Saturday ends it becomes **Last week**. Older weeks are listed by date, as far back as Miniflux
+still has posts (180 days). Opening a post from a digest records the source, for
 the Background → Following trigger.
 
 ### 4.7 Blog page
@@ -208,7 +211,8 @@ All SQL against Miniflux's tables lives in one module, `niceflux/miniflux_db.py`
   published_at, created_at, changed_at, status, starred`), `feeds` (`id, user_id, category_id,
   title, feed_url, site_url, disabled, hide_globally`), `categories` (`id, user_id, title,
   hide_globally`), `schema_version`. Checked against Miniflux 2.3.6 (013).
-- **User scope:** every query filters by `user_id`, from `GET /v1/me` at startup.
+- **User scope:** every query filters by `user_id`, from `GET /v1/me` at startup. The same call
+  gives the timezone used for digest weeks (018).
 - **Schema guard:** read `schema_version` at startup. If it's outside the range the tests cover, log
   a warning and keep going. If a query fails on a missing column, say "Miniflux schema changed" in
   `/healthz` and the UI.
@@ -310,7 +314,7 @@ asyncio tasks in the same process (014):
 | `POST /api/sessions/revoke` | Sign out everywhere |
 | `GET /api/home` | Faves blogs and their posts, Following, Stream line, digests card, top suggestion |
 | `GET /api/stream` | Stream posts from the last `STREAM_DAYS` |
-| `GET /api/digests`, `GET /api/digests/{category_id}?week=YYYY-MM-DD` | Weeks and categories available; one digest |
+| `GET /api/digests`, `GET /api/digests/{category_id}?week=YYYY-MM-DD` | Weeks and categories available; one digest (`week` is its Sunday) |
 | `GET /api/blogs/{feed_id}` | The feed's posts, layer and counts |
 | `PUT /api/feeds/{feed_id}/layer` | `{layer}`. Pausing or resuming also calls Miniflux. Starts the cooldown |
 | `DELETE /api/feeds/{feed_id}` | Unsubscribe in Miniflux (the UI confirms first) |
@@ -427,7 +431,8 @@ fixture of Miniflux's tables; Miniflux API calls go through a mocked `httpx` tra
 **M3 · The other places**
 - Stream, Digests (this week and older), the blog page, Curate (feed table, pause, resume,
   unsubscribe, hidden feeds, sign out everywhere). Talking about, if set.
-- Tests: digest grouping and exclusions, Stream window, pause and resume round trip.
+- Tests: digest grouping, exclusions and week boundaries (Sunday start, the profile's timezone),
+  Stream window, pause and resume round trip.
 
 **M4 · Suggestions**
 - `suggest.py`: every trigger in §3.3, cooldowns, "Never". The card on Home with dots and Next, the
@@ -455,9 +460,6 @@ overload prompt and the new-feed Stream prompt (step 6), and visual style (step 
 
 ## 8. Open questions
 
-- **Digest week:** Monday to Sunday, or "since you last opened the digest"?
-- **Following → Background:** should a month in which the blog posted nothing count toward "about a
-  month without reading"?
 - **Starting values:** trigger counts and `BOUNCE_MS` are guesses until real use. Curate shows the
   raw counts so they're easy to tune.
 - **Multi-device:** state is on the server, so phone and desktop share it, with last write wins.
