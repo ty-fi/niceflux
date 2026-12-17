@@ -29,7 +29,8 @@ Dismissing does not count.
 
 **Stream** (for frequent posters)
 - A separate stream you visit on purpose: news feeds in time order, no read state, and posts
-  expire after a day or two, so nothing piles up.
+  expire after a day or two, so nothing piles up. *(Read state added in 017: Stream posts are marked read when
+  opened.)*
 - Home shows at most one quiet line about it, never a count.
 - Saved searches can lift Stream posts into Faves.
 - niceflux spots feeds posting more than about 5 times a day and suggests moving them to the Stream.

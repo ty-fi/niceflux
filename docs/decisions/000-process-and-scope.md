@@ -23,7 +23,8 @@ The goal is a usable prototype soon, so the remaining steps are split in two.
 1. ~~**Step 2 · Post row.**~~ Done (011).
 2. ~~**Step 3 · Navigation.**~~ Done (012).
 3. ~~**Step 9 · Behind the scenes.**~~ Done: checks (013), stack (014), sign-in (015), deployment (016).
-4. **Step 10 · Rewrite the spec and plan the build.**
+4. ~~**Step 10 · Rewrite the spec and plan the build.**~~ Done 2026-12-17: `design.md` rewritten,
+   build plan in its §6 (M0–M5). Stream read state and hidden feeds settled along the way (017).
 
 **Build roughly, then refine by using the prototype**
 - **Step 4 · Views.** Plain first versions of the blog page, Digest and Curate.
