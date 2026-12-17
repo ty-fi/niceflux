@@ -21,8 +21,8 @@ The goal is a usable prototype soon, so the remaining steps are split in two.
 **Decide before building**, because they change how it works:
 1. ~~**Step 2 · Post row.**~~ Done (011).
 2. ~~**Step 3 · Navigation.**~~ Done (012).
-3. **Step 9 · Behind the scenes.** Stack, auth and deployment beside Miniflux. The flagged checks
-   are done (013).
+3. **Step 9 · Behind the scenes.** Auth and deployment beside Miniflux. The flagged checks (013) and
+   the stack (014) are done.
 4. **Step 10 · Rewrite the spec and plan the build.**
 
 **Build roughly, then refine by using the prototype**
@@ -36,12 +36,12 @@ The goal is a usable prototype soon, so the remaining steps are split in two.
 
 ## Fixed
 
-Every row of `design.md` §2 ("Decisions made") stands, **except Stack** (and Signals, reopened in 001).
+Every row of `design.md` §2 ("Decisions made") stands, **except Stack** (decided in 014) and Signals (reopened in 001).
 
 ## Reopened
 
 - **Stack.** niceflux is no longer tied to linkflux, so we don't need to match its stack. We still
-  want something simple. Decided in step 9.
+  want something simple. Decided in 014: Python (FastAPI) and plain JavaScript.
 
 ## Parked
 

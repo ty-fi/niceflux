@@ -39,7 +39,7 @@ argues this is the core design failure:
 | Algorithm autonomy | **Suggest, user approves.** Nothing moves without a tap. |
 | Access | **Reverse proxy + HTTPS**, with an optional app token login in niceflux. |
 | linkflux link ranking | **Optional "Talking about" page**, via linkflux's read-only JSON API when `LINKFLUX_URL` is set. Hidden otherwise. |
-| Stack | **Open** (decided in design step 9). Keep it simple, but linkflux's stack is no longer a constraint. |
+| Stack | **Python (FastAPI, psycopg, plain SQL) and plain JavaScript with no build step**, in one container (decision 014). Background jobs run in the same process. |
 
 ## 3. Concepts
 
@@ -215,8 +215,9 @@ an Undo toast, and the write to Miniflux waits until it closes.
                  └──── optional HTTP ────▶ linkflux /api/links   (Talking about page)
 ```
 
-Background tasks in the service: feed sync (every 10 min and at startup) and the suggestion engine
-(hourly, and debounced after ratings).
+Background tasks run in the same process as asyncio tasks (decision 014): feed sync (every 10 min and
+at startup), polling for new reads and grouping bulk reads (every few minutes, decision 007), and the
+suggestion engine (hourly, and debounced after ratings).
 
 ### 6.1 Reading Miniflux's database
 
