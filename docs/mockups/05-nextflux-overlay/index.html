@@ -1,0 +1,175 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>05 niceflux inside Nextflux</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; background: #d9d9d9; color: #222; padding: 28px; width: 1500px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .intro { color: #444; font-size: 14px; margin-bottom: 26px; max-width: 1400px; }
+  .opt { margin-bottom: 40px; }
+  .olabel { font-weight: 700; font-size: 19px; margin-bottom: 4px; }
+  .osub { color: #444; font-size: 14px; margin-bottom: 12px; max-width: 1420px; }
+  .shot { position: relative; width: 1440px; height: 900px; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15); background-size: 1440px 900px; }
+  .new { outline: 3px solid #e8590c; outline-offset: -1px; border-radius: 10px; }
+  .tag { position: absolute; background: #e8590c; color: #fff; font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 6px; z-index: 5; white-space: nowrap; }
+
+  /* Nextflux-like pieces */
+  .side { position: absolute; left: 0; top: 0; width: 256px; height: 900px; background: #f1f1f1; padding: 10px 8px; }
+  .side .brand { display: flex; gap: 8px; align-items: center; padding: 4px 8px 18px; }
+  .side .brand b { font-size: 14px; } .side .brand small { display: block; color: #888; font-size: 12px; }
+  .side .grp { color: #777; font-size: 12.5px; padding: 10px 8px 6px; }
+  .side .it { display: flex; justify-content: space-between; padding: 8px 8px; border-radius: 8px; font-size: 14.5px; }
+  .side .it span { color: #999; font-size: 12.5px; }
+  .side .it.on { background: #e2e2e2; font-weight: 600; }
+  .side .it.chev::before { content: "›"; color: #999; margin-right: 10px; }
+  .mid { position: absolute; left: 258px; top: 0; width: 334px; height: 900px; background: #f1f1f1; padding: 8px 8px; overflow: hidden; }
+  .mid .head { display: flex; align-items: center; gap: 12px; padding: 6px 8px 10px; border-bottom: 1px solid #e4e4e4; margin-bottom: 6px; }
+  .mid .head b { font-size: 14px; display: block; } .mid .head small { color: #888; font-size: 12.5px; }
+  .card { padding: 10px 8px; border-radius: 10px; }
+  .card.sel { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .card .src { color: #777; font-size: 12.5px; font-weight: 600; display: flex; justify-content: space-between; }
+  .card .src span { font-weight: 400; color: #888; }
+  .card .t { font-weight: 650; font-size: 16px; margin: 4px 0 2px; }
+  .card .m { color: #888; font-size: 12.5px; }
+  .card.read .t { color: #aaa; }
+  .sec { color: #888; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 10px 8px 4px; }
+  .line { display: flex; gap: 8px; padding: 8px 8px; border-bottom: 1px solid #e6e6e6; font-size: 14px; }
+  .line b { font-weight: 650; white-space: nowrap; } .line span { color: #777; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .line i { font-style: normal; color: #999; font-size: 12.5px; }
+  .line.faded { opacity: .5; }
+  .quiet { color: #888; font-size: 13px; padding: 10px 8px; border-bottom: 1px solid #e6e6e6; display: flex; justify-content: space-between; }
+  .dcard { margin: 10px 8px; border: 1px dashed #bbb; border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+  .dcard b { display: block; margin-bottom: 4px; } .dcard div { display: flex; justify-content: space-between; padding: 2px 0; } .dcard div span { color: #999; }
+  .sugg { margin: 10px 8px; background: #fff; border-radius: 10px; padding: 10px 12px; font-size: 13.5px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .sugg .btns { display: flex; gap: 6px; margin-top: 8px; } .sugg .btns div { border: 1px solid #ccc; border-radius: 7px; padding: 3px 9px; font-size: 12.5px; }
+  .sugg .btns div:first-child { background: #2b59d9; color: #fff; border-color: #2b59d9; }
+  .sugg small { color: #888; }
+  .pill { position: absolute; top: 15px; height: 38px; display: flex; align-items: center; gap: 4px; background: #fff; border: 1px solid #e2e2e2; border-radius: 19px; padding: 0 6px; box-shadow: 0 1px 3px rgba(0,0,0,.06); font-size: 14px; }
+  .pill .b { padding: 4px 8px; border-radius: 12px; }
+  .pill .b.layer { font-size: 13px; color: #444; }
+  .cover { position: absolute; background: #fff; }
+  .dash { position: absolute; left: 594px; top: 8px; width: 838px; height: 884px; background: #fff; border-radius: 12px; padding: 34px 110px; }
+  .dash h2 { font-size: 24px; margin-bottom: 2px; } .dash .lead { color: #888; margin-bottom: 18px; font-size: 13.5px; }
+  .dash .blog { padding: 10px 0; border-bottom: 1px solid #eee; }
+  .dash .blog b { font-size: 15px; } .dash .blog .p { border-left: 3px solid #2b59d9; padding: 3px 0 3px 10px; margin: 6px 0; font-weight: 600; display: flex; justify-content: space-between; }
+  .dash .blog .p span { color: #999; font-weight: 400; font-size: 12.5px; }
+  .note { position: absolute; background: #fff7e6; color: #8a5a00; font-size: 12.5px; border: 1px solid #f0d9a8; border-radius: 8px; padding: 6px 10px; max-width: 320px; z-index: 6; }
+  .mobile { position: relative; width: 390px; height: 844px; border-radius: 30px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15); background: #f1f1f1; }
+  .row { display: flex; gap: 28px; align-items: flex-start; }
+  .cap { font-size: 13px; color: #555; font-weight: 600; margin: 0 0 6px 2px; }
+</style></head><body>
+
+<h1>niceflux inside Nextflux · where does it live?</h1>
+<p class="intro">Drawn on real Nextflux screenshots (test feeds, not yours). <b style="color:#e8590c">Orange</b> marks what niceflux adds; everything else is stock Nextflux, untouched. All options add the same reader controls: 👍 / ☹ and the feed's layer (top right of the article). They differ in where niceflux's <i>views</i> live: Home (Faves and Following), the Stream, the digests, suggestions.</p>
+
+<!-- =============== A =============== -->
+<div class="opt">
+  <div class="olabel">A · A niceflux section in the sidebar; its lists fill Nextflux's article column</div>
+  <div class="osub">Above Nextflux's "Articles", a <b>niceflux</b> group: Home, Stream, Digests. Picking one shows niceflux's list in the middle column, styled like Nextflux's cards. Opening a post opens it in Nextflux's own reader. Nextflux's All and feed views stay exactly as they are, one click away. The same group appears in Nextflux's mobile drawer.</div>
+  <div class="shot" style="background-image:url(nx-2-article.png)">
+    <div class="side">
+      <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16" stroke="#2b59d9" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="5" cy="19" r="1.8" fill="#2b59d9"/></svg><div><b>Nextflux</b><small>Today at 15:52</small></div></div>
+      <div class="new" style="padding:2px 0 6px;">
+        <div class="grp">niceflux</div>
+        <div class="it on">Home</div>
+        <div class="it">Stream <span>updated 1h ago</span></div>
+        <div class="it">Digests</div>
+      </div>
+      <div class="grp">Articles</div>
+      <div class="it">All <span>206</span></div>
+      <div class="grp">Feeds</div>
+      <div class="it chev">Making <span>203</span></div>
+      <div class="it chev">Science <span>3</span></div>
+    </div>
+    <div class="mid new">
+      <div class="head"><div><b>Home</b><small>niceflux · no unread counts</small></div></div>
+      <div class="sec">Faves</div>
+      <div class="card sel"><div class="src">Pell's Almanac <span>2 hours</span></div><div class="t">On the economics of lighthouse keeping</div><div class="m">2 min</div></div>
+      <div class="card"><div class="src">Pell's Almanac <span>5 hours</span></div><div class="t">Fog signals, ranked</div><div class="m">1 min</div></div>
+      <div class="sec">Following</div>
+      <div class="line"><b>Tidepool Letters</b><span>What the anemones know</span><i>3h</i></div>
+      <div class="line"><b>Halfway Proof</b><span>A lemma I keep forgetting</span><i>1d</i></div>
+      <div class="line faded"><b>Summary Only</b><span>A post that is only a teaser</span><i>2d</i></div>
+      <div class="quiet"><span>Stream · updated 1h ago</span><span>→</span></div>
+      <div class="dcard"><b>Digests</b><div>Science, this week <span>4 →</span></div><div>Making, this week <span>2 →</span></div></div>
+      <div class="sugg">Move <b>Tidepool Letters</b> to Faves? <small>· You read its last 3 posts</small><div class="btns"><div>Move</div><div>Not now</div><div>Never</div></div></div>
+    </div>
+    <div class="pill new" style="left:1046px;"><span class="b layer">Faves ▾</span><span class="b">👍</span><span class="b">☹</span></div>
+    <div class="tag" style="left:1046px; top:58px;">feed's layer · 👍 · ☹</div>
+    <div class="tag" style="left:268px; top:866px;">niceflux's Home, in Nextflux's list column</div>
+  </div>
+</div>
+
+<!-- =============== B =============== -->
+<div class="opt">
+  <div class="olabel">B · niceflux's Home is the empty reader pane</div>
+  <div class="osub">Nextflux's sidebar and article list stay stock. When no article is open, the big "No articles selected" pane shows niceflux's Home instead: Faves, Following, the Stream line, digests and the suggestion card. A calm front page on desktop with almost no change to Nextflux. On a phone there is no empty pane, so Home needs its own entry (a "niceflux" item in the drawer, as in A).</div>
+  <div class="shot" style="background-image:url(nx-1-home.png)">
+    <div class="dash new">
+      <h2>Home</h2><div class="lead">niceflux · when each blog last posted, not how much is unread</div>
+      <div class="sec" style="padding-left:0">Faves</div>
+      <div class="blog"><b>Pell's Almanac</b><div class="p">On the economics of lighthouse keeping <span>2 min</span></div><div class="p">Fog signals, ranked <span>1 min</span></div></div>
+      <div class="sec" style="padding-left:0">Following</div>
+      <div class="line" style="padding-left:0"><b>Tidepool Letters</b><span>What the anemones know</span><i>3h</i></div>
+      <div class="line" style="padding-left:0"><b>Halfway Proof</b><span>A lemma I keep forgetting</span><i>1d</i></div>
+      <div class="line faded" style="padding-left:0"><b>Summary Only Weekly</b><span>A post that is only a teaser</span><i>2d</i></div>
+      <div class="quiet" style="padding-left:0"><span>Stream · updated 1h ago</span><span>→</span></div>
+      <div class="dcard" style="margin-left:0"><b>Digests</b><div>Science, this week <span>4 →</span></div><div>Making, this week <span>2 →</span></div></div>
+      <div class="sugg" style="margin-left:0; border:1px solid #eee">Move <b>Tidepool Letters</b> to Faves? <small>· You read its last 3 posts</small><div class="btns"><div>Move</div><div>Not now</div><div>Never</div></div></div>
+    </div>
+    <div class="tag" style="left:604px; top:866px;">niceflux's Home where Nextflux says "No articles selected"</div>
+    <div class="note" style="left:270px; top:420px;">Nextflux's own list is unchanged: All, newest first, with unread counts.</div>
+  </div>
+</div>
+
+<!-- =============== C =============== -->
+<div class="opt">
+  <div class="olabel">C · Controls only; niceflux tidies Nextflux through Miniflux</div>
+  <div class="osub">No niceflux lists inside Nextflux. The overlay adds only the reader controls. niceflux hides Background and Stream feeds from Nextflux's All (Miniflux's "hide globally"), so All becomes roughly Faves + Following. Home, the Stream, digests, suggestions and Curate stay in niceflux, a separate tab. Least overlay code and least to break, but Nextflux still shows unread counts and no Faves section, and this reverses "niceflux never writes layers into Miniflux".</div>
+  <div class="shot" style="background-image:url(nx-2-article.png)">
+    <div class="mid" style="padding:8px 8px;">
+      <div class="head"><div><b>All</b><small>9 Unread</small></div></div>
+      <div class="card sel"><div class="src">Pell's Almanac <span>2 hours</span></div><div class="t">On the economics of lighthouse keeping</div><div class="m">2 min</div></div>
+      <div class="card"><div class="src">Tidepool Letters <span>3 hours</span></div><div class="t">What the anemones know</div><div class="m">1 min</div></div>
+      <div class="card"><div class="src">Pell's Almanac <span>5 hours</span></div><div class="t">Fog signals, ranked</div><div class="m">1 min</div></div>
+      <div class="card"><div class="src">Halfway Proof <span>a day</span></div><div class="t">A lemma I keep forgetting</div><div class="m">1 min</div></div>
+    </div>
+    <div class="note" style="left:270px; top:470px;">All no longer includes Wire Desk (Stream) or Long Division (Background): niceflux marked them hidden in Miniflux.</div>
+    <div class="pill new" style="left:1046px;"><span class="b layer">Faves ▾</span><span class="b">👍</span><span class="b">☹</span></div>
+    <div class="tag" style="left:1046px; top:58px;">feed's layer · 👍 · ☹</div>
+  </div>
+</div>
+
+<!-- =============== mobile =============== -->
+<div class="opt">
+  <div class="olabel">On a phone (A, and B's entry point)</div>
+  <div class="osub">Nextflux's ☰ drawer gains the same niceflux group. Home then fills the screen in Nextflux's list style; tapping a post opens Nextflux's reader, with 👍 / ☹ in its toolbar.</div>
+  <div class="row">
+    <div><div class="cap">Drawer</div>
+      <div class="mobile">
+        <div class="side" style="width:300px;height:844px;padding-top:40px;">
+          <div class="brand"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16" stroke="#2b59d9" stroke-width="2.4" fill="none" stroke-linecap="round"/><circle cx="5" cy="19" r="1.8" fill="#2b59d9"/></svg><div><b>Nextflux</b><small>Today at 15:52</small></div></div>
+          <div class="new" style="padding:2px 0 6px;"><div class="grp">niceflux</div><div class="it on">Home</div><div class="it">Stream</div><div class="it">Digests</div></div>
+          <div class="grp">Articles</div><div class="it">All <span>206</span></div>
+          <div class="grp">Feeds</div><div class="it chev">Making <span>203</span></div><div class="it chev">Science <span>3</span></div>
+        </div>
+        <div style="position:absolute;left:300px;top:0;width:90px;height:844px;background:rgba(0,0,0,.25)"></div>
+      </div>
+    </div>
+    <div><div class="cap">Home</div>
+      <div class="mobile new">
+        <div class="mid" style="left:0;width:390px;height:844px;padding-top:34px;">
+          <div class="head"><div><b>Home</b><small>niceflux</small></div></div>
+          <div class="sec">Faves</div>
+          <div class="card"><div class="src">Pell's Almanac <span>2 hours</span></div><div class="t">On the economics of lighthouse keeping</div><div class="m">2 min</div></div>
+          <div class="card"><div class="src">Pell's Almanac <span>5 hours</span></div><div class="t">Fog signals, ranked</div><div class="m">1 min</div></div>
+          <div class="sec">Following</div>
+          <div class="line"><b>Tidepool Letters</b><span>What the anemones know</span><i>3h</i></div>
+          <div class="line"><b>Halfway Proof</b><span>A lemma I keep forgetting</span><i>1d</i></div>
+          <div class="quiet"><span>Stream · updated 1h ago</span><span>→</span></div>
+          <div class="dcard"><b>Digests</b><div>Science, this week <span>4 →</span></div><div>Making, this week <span>2 →</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body></html>

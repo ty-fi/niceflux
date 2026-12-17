@@ -59,6 +59,12 @@ Raised mid-walkthrough, to pick up at the step named.
   how rule suggestions are found, reviewing rules that misfire (004's meta-suggestion), editing
   rules, and whether a rule is suggested before a ☹☹ demotion when the posts share a pattern (009).
 
+## Direction change (2026-12-17)
+
+After using the M0–M3 prototype on a real install, niceflux moves inside stock Nextflux (021). Next:
+design the overlay's details (reader controls, niceflux's lists in Nextflux's column, signing in,
+fallbacks), then build it. M4 (suggestions) follows, with its card shown in the overlay.
+
 ## Notes
 
 - The everyday reader is **Nextflux**, not ReactFlux (corrected 2026-12-16). Earlier records now
