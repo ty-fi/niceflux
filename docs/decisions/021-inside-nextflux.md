@@ -30,8 +30,8 @@ niceflux adds itself to **stock Nextflux**, without forking it:
 
 ## Consequences
 
-- **Fragile by nature.** The overlay depends on Nextflux's page structure. Pin Nextflux to a
-  specific version instead of `latest` with Watchtower, and update it on purpose.
+- **Fragile by nature.** The overlay depends on Nextflux's page structure. *(028: rather than pinning
+  Nextflux, the overlay pauses itself when Nextflux changes, and has on/off switches.)*
 - **Signing in:** the overlay needs a niceflux session, once per device (90 days, 015).
 - **The 10-second bounce guard (006) doesn't apply to posts read in Nextflux.** Nextflux marks a
   post read when it opens. The read poller (007) still records the read, as a one-at-a-time read.
