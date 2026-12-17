@@ -1,0 +1,135 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>04 First run</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font:14px/1.35 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;background:#e9e9e9;color:#222;padding:24px;width:1460px}
+  h1{font-size:20px;margin-bottom:4px}
+  .intro{color:#555;font-size:13px;margin-bottom:22px;max-width:1300px}
+  .opt{margin-bottom:34px}
+  .olabel{font-weight:700;font-size:17px;margin-bottom:3px}
+  .osub{color:#555;font-size:13px;margin-bottom:12px;max-width:1380px}
+  .row{display:flex;gap:24px;align-items:flex-start}
+  .cap{font-size:12px;color:#666;margin:0 0 6px 2px;font-weight:600}
+  .phone{background:#fff;border:1px solid #bbb;border-radius:26px;width:330px;height:620px;overflow:hidden;position:relative}
+  .bar{padding:14px 16px 6px;font-weight:700;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+  .bar span{font-weight:400;color:#888;font-size:12.5px}
+  .lead{padding:0 16px 10px;color:#555;font-size:12.5px}
+  .sec{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#888;padding:10px 16px 4px;display:flex;justify-content:space-between}
+  .sec b{font-weight:600;color:#666;letter-spacing:0;text-transform:none}
+  .f{padding:7px 16px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .f .n{font-weight:600}
+  .f small{display:block;color:#888;font-size:11.5px;font-weight:400}
+  .sel{border:1px solid #c8c8c8;border-radius:7px;padding:3px 8px;font-size:12px;color:#444;white-space:nowrap;background:#fff}
+  .c{padding:7px 16px;border-bottom:1px solid #eee;display:flex;justify-content:space-between;gap:10px}
+  .c .n{font-weight:650;white-space:nowrap}
+  .c .l{color:#777;font-size:12.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
+  .c .a{color:#999;font-size:12px;white-space:nowrap}
+  .search{margin:0 14px 8px;border:1px solid #ccc;border-radius:10px;padding:7px 12px;color:#aaa;font-size:13px}
+  .foot{position:absolute;left:0;right:0;bottom:0;padding:12px 16px 20px;border-top:1px solid #ddd;background:#fafafa;display:flex;gap:8px}
+  .btn{border:1px solid #bbb;border-radius:9px;padding:8px 12px;font-size:13px;color:#333;background:#fff;text-align:center;flex:1}
+  .btn.pri{background:#444;color:#fff;border-color:#444}
+  .card{margin:10px 14px;border:1px solid #ccc;border-radius:10px;padding:10px 12px;background:#fafafa;font-size:12.5px}
+  .card .btns{display:flex;gap:6px;margin-top:8px}
+  .card .btns div{border:1px solid #bbb;border-radius:7px;padding:3px 9px;font-size:12px}
+  .card .btns div:first-child{background:#555;color:#fff;border-color:#555}
+  .big{padding:18px 18px 4px;font-size:15px;font-weight:650}
+  .q{margin:6px 16px;border:1px solid #ddd;border-radius:12px;padding:14px}
+  .q .n{font-weight:700;font-size:16px}
+  .q small{display:block;color:#888;font-size:12px;margin:2px 0 10px}
+  .q .posts div{font-size:12.5px;padding:3px 0;border-bottom:1px solid #f0f0f0;display:flex;justify-content:space-between}
+  .q .posts span{color:#999}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 16px}
+  .choices div{border:1px solid #bbb;border-radius:9px;padding:10px;text-align:center;font-size:13px}
+  .prog{padding:8px 16px;color:#888;font-size:12px}
+  .dots{display:flex;gap:2px}
+  .dots i{width:9px;height:9px;border-radius:2px;background:#ccc;display:block}
+  .dots i.r{background:#555}
+  .dots i.b{background:#fff;border:1px solid #999}
+</style></head><body>
+
+<h1>First run · placing your feeds in layers</h1>
+<p class="intro">On a fresh install every feed would start in Following. These options differ in how the first layers get set. Feed names are invented. In B and C, the history comes from what Miniflux still has (up to 180 days): how often each feed posts, which posts you read one at a time, and which you cleared in bulk.</p>
+
+<!-- A -->
+<div class="opt">
+  <div class="olabel">A · Everything starts in Following, sort as you go</div>
+  <div class="osub">No setup step. Home opens with every feed in Following and one card pointing to Curate. You move feeds by hand, and the usual suggestions start once there's history. Simplest, but day one looks like the firehose, and the suggestions need weeks of fresh reading to say anything.</div>
+  <div class="row">
+    <div><div class="cap">Home on day one</div>
+    <div class="phone">
+      <div class="bar">niceflux<span>↻ · Curate</span></div>
+      <div class="search">Search blogs…</div>
+      <div class="sec">Following</div>
+      <div class="c"><span class="n">Wire Desk</span><span class="l">Rail strike talks resume</span><span class="a">4m</span></div>
+      <div class="c"><span class="n">Gadget Hourly</span><span class="l">New firmware for the HX-2</span><span class="a">12m</span></div>
+      <div class="c"><span class="n">City Notes</span><span class="l">Council approves bike lane</span><span class="a">1h</span></div>
+      <div class="c"><span class="n">Tidepool Letters</span><span class="l">What the anemones know</span><span class="a">3h</span></div>
+      <div class="c"><span class="n">Pell's Almanac</span><span class="l">On lighthouse keeping</span><span class="a">5h</span></div>
+      <div class="c"><span class="n">Overgrown Index</span><span class="l">Fewer bookmarks</span><span class="a">2d</span></div>
+      <div class="c"><span class="n">Halfway Proof</span><span class="l">A lemma I keep forgetting</span><span class="a">4d</span></div>
+      <div class="c"><span class="n">Long Division</span><span class="l">Teaching remainders</span><span class="a">6d</span></div>
+      <div class="c"><span class="n">Sawdust Quarterly</span><span class="l">Jigs I keep rebuilding</span><span class="a">9d</span></div>
+      <div class="sec">…76 more</div>
+      <div class="card">All 85 feeds start in Following. Put your favorites in Faves and the busy ones in the Stream on Curate.<div class="btns"><div>Open Curate</div><div>Later</div></div></div>
+    </div></div>
+  </div>
+</div>
+
+<!-- B -->
+<div class="opt">
+  <div class="olabel">B · niceflux proposes layers from your history; you review one list</div>
+  <div class="osub">On first run niceflux reads the history and proposes a layer for every feed, using the same rules as its suggestions: posts more than ~5 a day → Stream; you read 4 of its last 5 → Faves; nothing read one at a time in 180 days → Background; already paused → Paused; the rest → Following. One review screen, grouped by layer, each with its reason and a selector. "Use these" applies them all. Nothing moves without that tap.</div>
+  <div class="row">
+    <div><div class="cap">First run · review</div>
+    <div class="phone">
+      <div class="bar">Set up niceflux<span>85 feeds</span></div>
+      <div class="lead">Based on the last 180 days in Miniflux. Change any of them, or change them later on Curate.</div>
+      <div class="sec">Faves <b>6</b></div>
+      <div class="f"><div><span class="n">Pell's Almanac</span><small>You read its last 5 posts</small></div><span class="sel">Faves ▾</span></div>
+      <div class="f"><div><span class="n">Halfway Proof</span><small>You read 4 of its last 5</small></div><span class="sel">Faves ▾</span></div>
+      <div class="sec">Stream <b>4</b></div>
+      <div class="f"><div><span class="n">Wire Desk</span><small>About 22 posts a day</small></div><span class="sel">Stream ▾</span></div>
+      <div class="f"><div><span class="n">Gadget Hourly</span><small>About 9 posts a day</small></div><span class="sel">Stream ▾</span></div>
+      <div class="sec">Following <b>41</b></div>
+      <div class="f"><div><span class="n">Tidepool Letters</span><small>You read 2 of its last 5</small></div><span class="sel">Following ▾</span></div>
+      <div class="sec">Background <b>31</b></div>
+      <div class="f"><div><span class="n">Long Division</span><small>Nothing read in 6 months (12 cleared in bulk)</small></div><span class="sel">Background ▾</span></div>
+      <div class="sec">Paused <b>3</b></div>
+      <div class="foot"><div class="btn">All in Following</div><div class="btn pri">Use these</div></div>
+    </div></div>
+    <div><div class="cap">Home right after</div>
+    <div class="phone">
+      <div class="bar">niceflux<span>↻ · Curate</span></div>
+      <div class="search">Search blogs…</div>
+      <div class="sec">Faves</div>
+      <div class="f" style="display:block"><div class="n">Pell's Almanac <span style="float:right;color:#888;font-weight:400;font-size:12px">5h ago</span></div><div style="border-left:3px solid #555;padding-left:8px;margin-top:4px;font-weight:600">On the economics of lighthouse keeping</div></div>
+      <div class="sec">Following</div>
+      <div class="c"><span class="n">Tidepool Letters</span><span class="l">What the anemones know</span><span class="a">3h</span></div>
+      <div class="c"><span class="n">City Notes</span><span class="l">Council approves bike lane</span><span class="a">1h</span></div>
+      <div class="c"><span class="n">Overgrown Index</span><span class="l">Fewer bookmarks</span><span class="a">2d</span></div>
+      <div class="c"><span class="n">Sawdust Quarterly</span><span class="l">Jigs I keep rebuilding</span><span class="a">9d</span></div>
+      <div class="c" style="color:#888;font-size:13px"><span>Stream · updated 4 min ago</span><span>→</span></div>
+    </div></div>
+  </div>
+</div>
+
+<!-- C -->
+<div class="opt">
+  <div class="olabel">C · Guided sort, one feed at a time</div>
+  <div class="osub">A setup flow that shows each feed with its recent posts and history, and asks where it goes. B's proposal is highlighted as the default, so most answers are one tap. Thorough and personal, but 85 feeds is a lot of taps; "Skip the rest" leaves the remainder in B's proposed layers.</div>
+  <div class="row">
+    <div><div class="cap">First run · one feed</div>
+    <div class="phone">
+      <div class="bar">Set up niceflux<span>12 of 85</span></div>
+      <div class="q"><div class="n">Halfway Proof</div><small>Math · posts about twice a month</small>
+        <div class="dots"><i class="r"></i><i class="r"></i><i></i><i class="r"></i><i class="r"></i></div>
+        <small style="margin-top:6px">You read 4 of its last 5 posts</small>
+        <div class="posts"><div>A lemma I keep forgetting<span>4d</span></div><div>Notes on a bad proof<span>3w</span></div><div>Why I like induction<span>5w</span></div></div></div>
+      <div class="choices"><div style="background:#444;color:#fff;border-color:#444">Faves</div><div>Following</div><div>Background</div><div>Stream</div></div>
+      <div class="prog">Squares: read · not read · cleared in bulk</div>
+      <div class="foot"><div class="btn">Skip the rest</div><div class="btn">Back</div></div>
+    </div></div>
+  </div>
+</div>
+
+</body></html>

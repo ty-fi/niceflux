@@ -1,7 +1,7 @@
 # niceflux: design spec
 
 Status: **designed, not built yet** · rewritten 2026-12-17 (step 10). Each decision is recorded in
-`docs/decisions/` (001–019), and the process is in `000-process-and-scope.md`. Where this spec and a
+`docs/decisions/` (001–020), and the process is in `000-process-and-scope.md`. Where this spec and a
 decision record disagree, the later decision wins; please fix the spec.
 
 niceflux is a companion app for [Miniflux](https://github.com/miniflux/v2). It's an installable web
@@ -51,7 +51,9 @@ argues this is the core design failure:
 
 ### 3.1 Layers
 
-Every feed sits in one layer. New feeds start in **Following**.
+Every feed sits in one layer. On a fresh install, niceflux proposes a layer for every feed from
+Miniflux's history, and you review the list once (§4.0, decision 020). Feeds added later start in
+**Following**.
 
 | Layer | What it does |
 |---|---|
@@ -115,6 +117,16 @@ offers **Accept / Not now (30 days) / Never for this feed**.
 - Counts only see the last 180 days of posts (013). Constants live in one place, `suggest.py`.
 
 ## 4. Screens
+
+### 4.0 First run (020)
+
+Before Home, a **Set up** screen proposes a layer for every feed from the last 180 days in Miniflux,
+using the suggestion rules: already paused → Paused; more than about 5 posts a day → Stream; last 3
+read in a row, or 4 of the last 5 → Faves; at least 3 posts and none read one at a time →
+Background; the rest → Following. Grouped by layer, each feed with its reason and a selector. "Use
+these" applies them; "All in Following" skips. Hidden feeds aren't proposed. At the same time
+niceflux backfills `miniflux_read_log` from Miniflux's past reads, so suggestions have history from
+day one. Setup layers don't start the cooldown. Curate offers "Propose layers again".
 
 ### 4.1 Navigation (012)
 
@@ -188,6 +200,7 @@ the counts behind any suggestion ("you read 4 of the last 12").
 - **Feeds:** every feed in one table: name, category, layer selector, last posted, posts in the last
   30 days, recent posts read. Pause, resume and unsubscribe (with a confirm). Hidden feeds greyed.
 - **Suggestions:** the full list, with the same Accept / Not now / Never.
+- **Setup:** "Propose layers again" (020).
 - **Account:** sign out, and "Sign out everywhere".
 
 ### 4.9 Talking about (optional)
@@ -235,7 +248,7 @@ CREATE TABLE niceflux.feeds (
                     CHECK (layer IN ('faves','following','background','paused','stream')),
   layer_before_pause text,                  -- restored on resume
   layer_set_at      timestamptz,
-  layer_source      text,                   -- 'manual' | 'suggestion' | 'miniflux'
+  layer_source      text,                   -- 'manual' | 'suggestion' | 'miniflux' | 'setup'
   never_suggest     boolean NOT NULL DEFAULT false,
   first_seen        timestamptz NOT NULL DEFAULT now(),
   gone_at           timestamptz             -- set when the feed disappears from Miniflux
@@ -318,6 +331,7 @@ asyncio tasks in the same process (014):
 | `POST /login`, `POST /logout` | Sign in with Miniflux credentials, sign out (015) |
 | `POST /api/sessions/revoke` | Sign out everywhere |
 | `GET /api/home` | Faves blogs and their posts, Following, Stream line, digests card, top suggestion |
+| `GET /api/setup`, `POST /api/setup` | First run (020): the proposed layers with reasons; apply a list of `{feed_id, layer}` |
 | `POST /api/sync` | Manual sync (019). Returns when niceflux's own sync is done; the client reloads after ~10 s |
 | `GET /api/stream` | Stream posts from the last `STREAM_DAYS` |
 | `GET /api/digests`, `GET /api/digests/{category_id}?week=YYYY-MM-DD` | Weeks and categories available; one digest (`week` is its Sunday) |
@@ -425,9 +439,11 @@ fixture of Miniflux's tables; Miniflux API calls go through a mocked `httpx` tra
 - Home: search, Faves, Following, ★ blogs, "nothing in 6 months".
 - Reader: content from the API, cleaned, sandboxed, two panes on desktop, full-screen on mobile.
   Marks read after `BOUNCE_MS` or on Open original. Open in Nextflux.
-- Layers set by hand from a simple selector. The ↻ manual sync (019). Manifest and icons so it
+- First-run setup (020): history from Miniflux (one-at-a-time vs bulk reads, posting rates), the
+  proposals, the review screen, and backfilling `miniflux_read_log`. Layers can also be set by hand
+  from a simple selector. The ↻ manual sync (019). Manifest and icons so it
   installs.
-- Tests: Home ordering and Faves rules (`FAVES_RECENT_POSTS`, `FAVES_DAYS`), sign-in, the mark-read
+- Tests: each setup rule and its precedence, bulk vs one-at-a-time history, Home ordering and Faves rules (`FAVES_RECENT_POSTS`, `FAVES_DAYS`), sign-in, the mark-read
   call.
 
 **M2 · Dismiss and signals**
