@@ -45,5 +45,6 @@ TEST_DATABASE_URL=postgresql://postgres:pg@localhost/postgres pytest
 
 The tests load a stand-in for Miniflux's tables (`tests/miniflux_schema.sql`, matching Miniflux
 2.3.6) into that database, replacing whatever is there, so use a scratch Postgres. CI runs the
-tests on every push; pushes to `main` and `v*` tags publish a multi-arch image (amd64 and arm64) to
-`ghcr.io/ty-fi/niceflux`.
+tests on every push. Pushes to `main` and `v*` tags publish a multi-arch image (amd64 and arm64) to
+`ghcr.io/ty-fi/niceflux` (`latest` and version tags). Pushes to `dev` publish the prototype as
+`ghcr.io/ty-fi/niceflux:dev`.
