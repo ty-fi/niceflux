@@ -25,7 +25,7 @@ niceflux adds itself to **stock Nextflux**, without forking it:
   paths (`/niceflux/…`), passes everything else through to the Nextflux container, and adds one
   `<script>` to Nextflux's page on the way. Nextflux sends no Content-Security-Policy, so the script
   runs, and being on the same hostname lets it call niceflux's API with its session cookie.
-- **The standalone app stays** as a fallback and as the home of the full Curate page.
+- ~~**The standalone app stays** as a fallback and as the home of the full Curate page.~~ Archived instead (022).
 
 ## Consequences
 
