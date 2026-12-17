@@ -1,0 +1,130 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>06 Feed strip</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; background: #d9d9d9; color: #222; padding: 28px; width: 2000px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .intro { color: #444; font-size: 14px; margin-bottom: 22px; max-width: 1900px; }
+  .row { display: flex; gap: 30px; align-items: flex-start; }
+  .col { width: 600px; }
+  .olabel { font-weight: 700; font-size: 18px; margin-bottom: 4px; }
+  .osub { color: #444; font-size: 13.5px; margin-bottom: 12px; min-height: 92px; }
+  .shot { position: relative; width: 600px; height: 900px; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15);
+          background: url(nx-3-feed.png) 0 0 / 1440px 900px no-repeat; }
+  /* The column below Nextflux's header, shifted down by the strip's height. */
+  .rest { position: absolute; left: 258px; width: 334px; bottom: 0; background: url(nx-3-feed.png) -258px -52px / 1440px 900px no-repeat; }
+  .mask { position: absolute; left: 258px; top: 51px; width: 334px; background: #f1f1f1; }
+  .new { outline: 3px solid #e8590c; outline-offset: 1px; }
+  .tag { position: absolute; background: #e8590c; color: #fff; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 6px; z-index: 5; white-space: nowrap; }
+
+  .strip { position: absolute; left: 266px; width: 318px; background: #fff; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); padding: 10px 12px; font-size: 13px; color: #333; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #dcdcdc; border-radius: 14px; padding: 3px 10px; font-size: 13px; font-weight: 600; background: #fff; }
+  .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #2b59d9; }
+  .muted { color: #888; }
+  .sq { display: inline-flex; gap: 3px; vertical-align: middle; }
+  .sq i { width: 12px; height: 12px; border-radius: 3px; display: block; background: #e3e3e3; }
+  .sq i.r { background: #2b59d9; }
+  .sq i.b { background: #fff; border: 1.5px solid #9aa9d6; }
+  .sq i.d { background: repeating-linear-gradient(135deg, #e3e3e3 0 2px, #b9b9b9 2px 4px); }
+  .seg { display: flex; background: #f0f0f0; border-radius: 9px; padding: 2px; margin: 8px 0; }
+  .seg div { flex: 1; text-align: center; font-size: 11.5px; padding: 5px 0; border-radius: 7px; color: #555; }
+  .seg div.on { background: #fff; color: #111; font-weight: 650; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .link { color: #2b59d9; font-size: 12.5px; }
+  .sugg { margin-top: 8px; padding-top: 8px; border-top: 1px solid #eee; }
+  .btns { display: flex; gap: 6px; margin-top: 6px; }
+  .btns span { border: 1px solid #ccc; border-radius: 7px; padding: 2px 8px; font-size: 12px; }
+  .btns span.p { background: #2b59d9; color: #fff; border-color: #2b59d9; }
+  .menu { position: absolute; background: #fff; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 4px 0; width: 190px; font-size: 13.5px; z-index: 4; }
+  .menu div { padding: 7px 12px; display: flex; justify-content: space-between; }
+  .menu div.on { font-weight: 650; }
+  .menu div small { color: #999; font-size: 11.5px; }
+  .menu hr { border: 0; border-top: 1px solid #eee; margin: 3px 0; }
+  .howtag { position: absolute; font-size: 11px; color: #6b7bb3; background: #eef1fb; border-radius: 5px; padding: 1px 6px; }
+  .legend { font-size: 11.5px; color: #888; margin-top: 4px; display: flex; gap: 10px; align-items: center; }
+  .legend .sq i { width: 10px; height: 10px; }
+  .phone { position: relative; width: 390px; height: 844px; border-radius: 30px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15); background: #f1f1f1; }
+</style></head><body>
+
+<h1>The feed strip · niceflux at the top of Nextflux's feed view</h1>
+<p class="intro">Drawn on Nextflux's real feed view for one blog (test feed "Pell's Almanac"). <b style="color:#e8590c">Orange</b> is what niceflux adds; Nextflux's header and article cards are untouched, just pushed down. The strip has two jobs from the old blog page: <b>which layer is this feed in</b> (and change it), and <b>how have I been reading it</b>. Squares: <span class="sq"><i class="r"></i></span> read one at a time · <span class="sq"><i class="b"></i></span> cleared in bulk · <span class="sq"><i class="d"></i></span> dismissed · <span class="sq"><i></i></span> unread, newest on the left.</p>
+
+<div class="row">
+  <!-- A -->
+  <div class="col">
+    <div class="olabel">A · One line</div>
+    <div class="osub">The layer as a chip, and the reading record as squares with one number. Tapping the chip opens a menu to move the feed. Takes about one card-row's worth of height away from the list. Nothing else.</div>
+    <div class="shot">
+      <div class="mask" style="height:60px"></div>
+      <div class="strip new" style="top:57px;">
+        <div class="line"><span class="chip"><span class="dot"></span>Faves ▾</span><span class="sq"><i></i><i></i><i></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i></span><span class="muted">5 of 8</span></div>
+      </div>
+      <div class="rest" style="top:108px;"></div>
+      <div class="menu new" style="left:270px; top:100px;"><div class="on">Faves <small>current</small></div><div>Following</div><div>Background</div><div>Stream</div><hr><div>Pause in Miniflux…</div></div>
+      <div class="tag" style="left:470px; top:104px;">menu, when tapped</div>
+    </div>
+  </div>
+
+  <!-- B -->
+  <div class="col">
+    <div class="olabel">B · A small card</div>
+    <div class="osub">The layer as a segmented control (one tap moves the feed, no menu), the squares with a sentence, and a link to the blog's site. A suggestion about this feed, if there is one, shows here too. The cards below get a small mark saying how each read post was handled. Most informative; takes about two card-rows of height.</div>
+    <div class="shot">
+      <div class="mask" style="height:170px"></div>
+      <div class="strip new" style="top:57px;">
+        <div class="seg"><div class="on">Faves</div><div>Following</div><div>Background</div><div>Stream</div></div>
+        <div class="line"><span class="sq"><i></i><i></i><i></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i></span><a class="link">Open site ↗</a></div>
+        <div style="margin-top:6px;">You read 5 of its last 8 posts, one at a time. None cleared in bulk or dismissed.</div>
+      </div>
+      <div class="rest" style="top:200px;"></div>
+      <div class="howtag new" style="left:500px; top:777px;">read</div>
+      <div class="tag" style="left:420px; top:800px;">how each post was handled</div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div class="col">
+    <div class="olabel">C · One line that opens</div>
+    <div class="osub">A's line, with a ▾ that opens B's detail in place: the layer control, the sentence, Open site. Closed most of the time, so the list keeps its room. When niceflux has a suggestion for this feed, the line says so and opens on its own (shown here).</div>
+    <div class="shot">
+      <div class="mask" style="height:190px"></div>
+      <div class="strip new" style="top:57px;">
+        <div class="line"><span class="chip"><span class="dot"></span>Faves</span><span class="sq"><i></i><i></i><i></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i></span><span class="muted">▴</span></div>
+        <div class="seg"><div class="on">Faves</div><div>Following</div><div>Background</div><div>Stream</div></div>
+        <div>You read 5 of its last 8 posts, one at a time. <a class="link">Open site ↗</a></div>
+        <div class="sugg">Its last 3 posts left Faves unread. Move it to Following?<div class="btns"><span class="p">Move</span><span>Not now</span><span>Never</span></div></div>
+      </div>
+      <div class="rest" style="top:262px;"></div>
+      <div class="tag" style="left:420px; top:268px;">opened; closes to one line</div>
+    </div>
+  </div>
+</div>
+
+<div style="height:34px"></div>
+<div class="row">
+  <div style="width:390px">
+    <div class="olabel">On a phone (C, closed)</div>
+    <div class="osub" style="min-height:0">The feed view fills the screen, so the strip is just wider. Closed, it's one line under Nextflux's header. (The cards below are stand-ins from another screenshot.)</div>
+    <div class="phone">
+      <div style="position:absolute;left:0;top:0;width:390px;height:50px;background:#f1f1f1"></div>
+      <div style="position:absolute;left:48px;top:9px;font-weight:650;font-size:16px">Pell's Almanac</div>
+      <div style="position:absolute;left:48px;top:30px;color:#888;font-size:12.5px">2 Unread</div>
+      <div style="position:absolute;left:0;top:52px;width:390px;height:60px;background:#f1f1f1"></div>
+      <div class="strip new" style="left:10px; width:370px; top:56px;">
+        <div class="line"><span class="chip"><span class="dot"></span>Faves</span><span class="sq"><i></i><i></i><i></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i></span><span class="muted">5 of 8 ▾</span></div>
+      </div>
+      <div style="position:absolute;left:0;top:104px;width:390px;bottom:0;background:url(nx-4-mobile-list.png) 0 -175px / 390px 844px no-repeat"></div>
+    </div>
+  </div>
+  <div style="flex:1; max-width:900px; padding-top:40px; color:#444; font-size:13.5px; line-height:1.5">
+    <b>Common to all three</b>
+    <ul style="margin:8px 0 0 18px">
+      <li>The strip appears only on a single feed's view (<code>/feed/{id}</code>), not on All or a category.</li>
+      <li>Moving a feed takes effect right away and shows a short "Moved to Following · Undo".</li>
+      <li>Paused lives in the menu rather than as a segment: pausing stops Miniflux fetching the feed, so it deserves a confirm.</li>
+      <li>Squares cover the posts Miniflux still has, up to the last 10.</li>
+    </ul>
+  </div>
+</div>
+
+</body></html>
