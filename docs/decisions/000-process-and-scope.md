@@ -17,12 +17,12 @@ The goal is a usable prototype soon, so the remaining steps are split in two.
 - 5 · Opening posts: in-app reading (005)
 - 2 · Post row: hover on desktop, swipe on mobile (011)
 - 3 · Navigation: Home as the hub, no tab bar (012)
+- 9 · Behind the scenes: Miniflux and Nextflux checks, 180-day memory, stack, sign-in, deployment (013–016)
 
 **Decide before building**, because they change how it works:
 1. ~~**Step 2 · Post row.**~~ Done (011).
 2. ~~**Step 3 · Navigation.**~~ Done (012).
-3. **Step 9 · Behind the scenes.** Deployment beside Miniflux. The flagged checks (013), the stack
-   (014) and sign-in (015) are done.
+3. ~~**Step 9 · Behind the scenes.**~~ Done: checks (013), stack (014), sign-in (015), deployment (016).
 4. **Step 10 · Rewrite the spec and plan the build.**
 
 **Build roughly, then refine by using the prototype**

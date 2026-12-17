@@ -381,7 +381,12 @@ entries Miniflux has deleted is pruned monthly.
 
 ### 6.6 Deployment
 
-- One container, `ghcr.io/ty-fi/niceflux`, added next to Miniflux in the same compose project.
+- Copied from linkflux (decision 016). One container, `ghcr.io/ty-fi/niceflux` (amd64 and arm64),
+  built and published by GitHub Actions after pytest passes. `python:3.12-slim`, non-root, with a
+  `/healthz` healthcheck.
+- `deploy/docker-compose.yml` is an example stack to merge into your own. niceflux publishes
+  `8082:8000`. It sits behind the same reverse proxy as Miniflux and Nextflux, on its own hostname
+  and over HTTPS, which the PWA and the `Secure` session cookie need.
 - **It must share Miniflux's Postgres**, because it reads Miniflux's tables.
   `deploy/init-niceflux.sql` creates a least-privilege role:
 
@@ -397,7 +402,13 @@ entries Miniflux has deleted is pruned monthly.
 
   ```yaml
   niceflux:
-    image: ghcr.io/ty-fi/niceflux
+    image: ghcr.io/ty-fi/niceflux:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8082:8000"
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgres://niceflux:change-me@db/miniflux
       MINIFLUX_URL: http://miniflux:8080
