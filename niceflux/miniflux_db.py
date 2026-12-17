@@ -1,0 +1,100 @@
+"""Read-only SQL against Miniflux's own tables (design.md §5.1).
+
+This is the only module that touches Miniflux's `public` schema. Every query is scoped to one
+Miniflux user. If Miniflux renames or drops a column, queries raise SchemaChanged instead of a raw
+database error, so the app can say what happened.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from psycopg import errors
+from psycopg_pool import AsyncConnectionPool
+
+# Miniflux's schema_version values the tests cover. 137 is Miniflux 2.3.6.
+SUPPORTED_SCHEMA_VERSIONS = range(137, 138)
+
+POST_COLUMNS = """
+    e.id, e.feed_id, e.title, e.url, e.author, e.reading_time,
+    e.published_at, e.created_at, e.changed_at, e.status::text AS status, e.starred
+"""
+
+
+class SchemaChanged(RuntimeError):
+    """Miniflux's tables no longer look the way niceflux expects."""
+
+
+async def _fetch(pool: AsyncConnectionPool, sql: str, params: tuple | dict = ()) -> list[dict]:
+    try:
+        async with pool.connection() as conn:
+            cur = await conn.execute(sql, params)
+            return await cur.fetchall()
+    except (errors.UndefinedColumn, errors.UndefinedTable, errors.UndefinedObject) as exc:
+        raise SchemaChanged(str(exc).splitlines()[0]) from exc
+
+
+async def schema_version(pool: AsyncConnectionPool) -> int | None:
+    rows = await _fetch(pool, "SELECT version FROM public.schema_version")
+    try:
+        return int(rows[0]["version"]) if rows else None
+    except ValueError:
+        return None
+
+
+async def feeds(pool: AsyncConnectionPool, user_id: int) -> list[dict]:
+    """Every feed of the user, with its category. `hidden` is Miniflux's hide_globally, on the feed
+    or on its category (decision 017)."""
+    return await _fetch(pool, """
+        SELECT f.id, f.title, f.feed_url, f.site_url, f.category_id, c.title AS category_title,
+               f.disabled, (f.hide_globally OR c.hide_globally) AS hidden
+        FROM public.feeds f
+        JOIN public.categories c ON c.id = f.category_id
+        WHERE f.user_id = %s
+        ORDER BY lower(f.title), f.id
+    """, (user_id,))
+
+
+async def recent_posts_per_feed(pool: AsyncConnectionPool, user_id: int, feed_ids: list[int],
+                                per_feed: int) -> list[dict]:
+    """The newest `per_feed` posts of each feed, newest first within a feed. A feed whose posts
+    Miniflux has all cleaned up returns nothing (decision 013)."""
+    if not feed_ids:
+        return []
+    return await _fetch(pool, f"""
+        SELECT p.*
+        FROM unnest(%s::bigint[]) AS f(id)
+        CROSS JOIN LATERAL (
+            SELECT {POST_COLUMNS}
+            FROM public.entries e
+            WHERE e.feed_id = f.id AND e.user_id = %s
+            ORDER BY e.published_at DESC, e.id DESC
+            LIMIT %s
+        ) p
+        ORDER BY p.feed_id, p.published_at DESC, p.id DESC
+    """, (list(feed_ids), user_id, per_feed))
+
+
+async def feed_posts(pool: AsyncConnectionPool, user_id: int, feed_id: int, limit: int = 200) -> list[dict]:
+    """Every post Miniflux still has for one feed, newest first."""
+    return await _fetch(pool, f"""
+        SELECT {POST_COLUMNS}
+        FROM public.entries e
+        WHERE e.user_id = %s AND e.feed_id = %s
+        ORDER BY e.published_at DESC, e.id DESC
+        LIMIT %s
+    """, (user_id, feed_id, limit))
+
+
+async def posts_since(pool: AsyncConnectionPool, user_id: int, feed_ids: list[int], since: datetime,
+                      until: datetime | None = None) -> list[dict]:
+    """Posts from a set of feeds published in [since, until), newest first."""
+    if not feed_ids:
+        return []
+    return await _fetch(pool, f"""
+        SELECT {POST_COLUMNS}
+        FROM public.entries e
+        WHERE e.user_id = %s AND e.feed_id = ANY(%s::bigint[])
+          AND e.published_at >= %s AND (%s::timestamptz IS NULL OR e.published_at < %s)
+        ORDER BY e.published_at DESC, e.id DESC
+    """, (user_id, list(feed_ids), since, until, until))

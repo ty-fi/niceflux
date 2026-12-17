@@ -8,6 +8,41 @@ desktop and mobile that runs as a sidecar next to Miniflux.
 
 Inspired by Dynomight's [*Feed readers have colossal screaming design issues*](https://dynomight.net/feed-readers/).
 
-**Status: design only.** See [docs/design.md](docs/design.md) for the spec, and
-[docs/decisions/](docs/decisions/) for the decision log. The design is settled; next is building
-a rough prototype, in the milestones in the spec's §6.
+**Status: early prototype, not usable yet.** The skeleton (milestone M0) syncs feeds from Miniflux
+and reports its health; the app itself arrives in M1. See [docs/design.md](docs/design.md) for the
+spec and its build plan (§6), and [docs/decisions/](docs/decisions/) for the decision log.
+
+## Running it
+
+niceflux runs next to Miniflux and shares its Postgres, since it reads Miniflux's tables. See
+[`deploy/docker-compose.yml`](deploy/docker-compose.yml) for an example stack, and run
+[`deploy/init-niceflux.sql`](deploy/init-niceflux.sql) once for a least-privilege database role.
+Set `CLEANUP_ARCHIVE_READ_DAYS=180` on Miniflux so read posts are kept as long as unread ones.
+
+| Env | Default | Meaning |
+|---|---|---|
+| `DATABASE_URL` | required | Miniflux's Postgres, as the `niceflux` role |
+| `MINIFLUX_URL`, `MINIFLUX_API_KEY` | required | Miniflux's API (Settings → API Keys) |
+| `NEXTFLUX_URL` | unset | Nextflux's public URL, for "Open in Nextflux" links |
+| `LINKFLUX_URL` | unset | Enables the Talking about page |
+| `FAVES_RECENT_POSTS`, `FAVES_DAYS`, `STREAM_DAYS` | `3`, `7`, `2` | See design.md §5.8 |
+
+`/healthz` reports whether niceflux can reach the database and Miniflux, and whether Miniflux's
+schema is a version the tests cover (Miniflux 2.3.6).
+
+```sh
+docker compose exec niceflux python -m niceflux sync   # sync feeds from Miniflux now
+```
+
+## Development
+
+```sh
+docker run -d --name pg -p 5432:5432 -e POSTGRES_PASSWORD=pg postgres:17-alpine
+pip install -r requirements-dev.txt        # Python 3.11+
+TEST_DATABASE_URL=postgresql://postgres:pg@localhost/postgres pytest
+```
+
+The tests load a stand-in for Miniflux's tables (`tests/miniflux_schema.sql`, matching Miniflux
+2.3.6) into that database, replacing whatever is there, so use a scratch Postgres. CI runs the
+tests on every push; pushes to `main` and `v*` tags publish a multi-arch image (amd64 and arm64) to
+`ghcr.io/ty-fi/niceflux`.

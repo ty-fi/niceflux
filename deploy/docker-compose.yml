@@ -1,0 +1,56 @@
+# Example stack: Miniflux + Nextflux + niceflux sharing one Postgres.
+# Merge the `niceflux` service (and the Miniflux setting below) into your existing compose file.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: miniflux
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+      POSTGRES_DB: miniflux
+    volumes:
+      - miniflux-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "miniflux"]
+      interval: 10s
+
+  miniflux:
+    image: miniflux/miniflux:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: postgres://miniflux:${DB_PASSWORD:-secret}@db/miniflux?sslmode=disable
+      RUN_MIGRATIONS: "1"
+      CREATE_ADMIN: "1"
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me-please}
+      # niceflux works from Miniflux's stored posts. Keep read posts as long as unread ones
+      # (180 days) instead of the default 60 (decision 013).
+      CLEANUP_ARCHIVE_READ_DAYS: "180"
+
+  nextflux:
+    image: electh/nextflux:latest
+    ports:
+      - "3000:3000"
+
+  niceflux:
+    image: ghcr.io/ty-fi/niceflux:latest
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8082:8000"
+    environment:
+      # Same Postgres as Miniflux. niceflux reads Miniflux's tables and writes only to its own
+      # `niceflux` schema. For a least-privilege role, run init-niceflux.sql once.
+      DATABASE_URL: postgresql://miniflux:${DB_PASSWORD:-secret}@db/miniflux
+      MINIFLUX_URL: http://miniflux:8080
+      MINIFLUX_API_KEY: ${NICEFLUX_MINIFLUX_API_KEY}   # Miniflux: Settings → API Keys
+      NEXTFLUX_URL: https://nextflux.example.com       # public URL, for "Open in Nextflux" links
+      # LINKFLUX_URL: http://linkflux:8000             # optional: the Talking about page
+    restart: unless-stopped
+
+volumes:
+  miniflux-db:
