@@ -46,7 +46,7 @@ argues this is the core design failure:
 | Sign-in | Your Miniflux username and password, checked against its API. | 015 |
 | Deployment | Like linkflux: ghcr image built by GitHub Actions, beside Miniflux, behind HTTPS. | 016 |
 | Hidden feeds | Feeds hidden globally in Miniflux are hidden in niceflux too. | 017 |
-| Talking about | Optional page showing linkflux's ranked links, when `LINKFLUX_URL` is set. | 000 |
+| Talking about | **Parked** (022): linkflux isn't ready. Was an optional page of linkflux's ranked links. | 000, 022 |
 
 ## 3. Concepts
 

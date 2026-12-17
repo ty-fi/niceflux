@@ -48,6 +48,9 @@ Every row of `design.md` §2 ("Decisions made") stands, **except Stack** (decide
 
 Raised mid-walkthrough, to pick up at the step named.
 
+- **Talking about** (parked 2026-12-17). The optional page of linkflux's ranked links. linkflux isn't
+  ready for it, so the Nextflux overlay doesn't include it.
+
 - **Prompting a new feed into the Stream** (step 6). New feeds land in Following, and 004's
   "more than about 5 a day" suggestion needs posting history first. Until then a firehose feed
   floods Following. Idea: Miniflux's first fetch brings in the feed's backlog with publish dates, so
