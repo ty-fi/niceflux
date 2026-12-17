@@ -1,12 +1,14 @@
 # niceflux: design spec
 
-Status: **designed, not built yet** · rewritten 2026-12-17 (step 10). Each decision is recorded in
-`docs/decisions/` (001–028), and the process is in `000-process-and-scope.md`. Where this spec and a
+Status: **standalone prototype archived as `v0.1.0`; the Nextflux overlay is designed, not built** ·
+updated 2026-12-17. Each decision is recorded in
+`docs/decisions/` (001–029), and the process is in `000-process-and-scope.md`. Where this spec and a
 decision record disagree, the later decision wins; please fix the spec.
 
-niceflux is a companion app for [Miniflux](https://github.com/miniflux/v2). It's an installable web
-app (PWA) for browsing your feeds on desktop and mobile without unread counts or a firehose. Feeds
-sit in layers that you move up and down, and niceflux suggests moves for you to approve.
+niceflux adds a calmer way of browsing to [Nextflux](https://github.com/electh/nextflux), the
+[Miniflux](https://github.com/miniflux/v2) reader: no unread counts, no firehose. Feeds sit in layers
+that you move up and down, and niceflux suggests moves for you to approve. It runs in front of stock
+Nextflux and adds itself to Nextflux's own interface (021), on desktop and mobile.
 
 ## 1. Problem
 
@@ -27,24 +29,26 @@ argues this is the core design failure:
 
 | Question | Decision | Record |
 |---|---|---|
-| Role | The main way to browse feeds and posts, on desktop and mobile. Reading elsewhere (Nextflux, Miniflux) still counts. | 000 |
-| Where it lives | **Inside stock Nextflux** (021, 023–028): a niceflux group in Nextflux's sidebar, niceflux's lists in its article column, posts in its reader, plus reader controls. niceflux sits in front of Nextflux and adds one script. The standalone app described in §4 is archived as release `v0.1.0` (022). | 021, 022 |
+| Role | A calmer front page and feed curation for Nextflux, which stays the reader. Reading anywhere (Nextflux, Miniflux) counts. | 000, 021 |
+| Where it lives | **Inside stock Nextflux**, no fork. niceflux sits in front of Nextflux on its hostname, passes it through, and adds one script. The standalone app is archived as `v0.1.0`. | 021, 022, 028 |
+| On/off | A per-device switch, a server switch (`NICEFLUX_OVERLAY=off`), and a self-pause if Nextflux's page changes. | 028 |
 | Relationship to linkflux | Fully separate: own repo, container, schema and database role. Deployment is copied from it. | 000, 016 |
 | Where posts come from | Read directly from Miniflux's Postgres tables (read-only). niceflux keeps no copy of posts. | 000 |
 | Read state | Miniflux's `entries.status`. A post read anywhere counts. | 001 |
 | Writing to Miniflux | Through its API only: marking posts read, pausing or unsubscribing a feed (when you confirm). | 001, 004 |
 | Layers | Faves, Following, Background, Paused, and Stream beside them. Kept in niceflux only. | 004 |
-| Home | A list of blogs, not posts. No unread counts. | 003 |
+| niceflux's views | One sidebar item; Nextflux's floating bar switches **Home · Digests · Stream**. Home: Faves posts as Nextflux cards, Following one line per blog. No unread counts. | 003, 024 |
 | Digests | One per Miniflux category per week, Sunday to Saturday. This week fills up, then becomes Last week. | 004, 018 |
-| Reading | In niceflux: two panes on desktop, full-screen on mobile. Open original is one tap away. | 005 |
-| Signals | Plain counts: reads (past a 10 s bounce guard), skips (dismisses and bulk reads), 👍/☹. No engagement score. | 006–010 |
+| Reading | In Nextflux's reader. 👍/☹ join its toolbar; the feed's layer is a chip by the feed's name. | 021, 025 |
+| Signals | Plain counts: reads, skips (dismisses and bulk reads), 👍/☹. No engagement score. | 006–010 |
 | Suggestions | niceflux suggests, you approve. Nothing moves without a tap. | 006 |
-| Post row | Bare rows. Hover on desktop, swipe on mobile, Undo after every dismiss. | 011 |
-| Navigation | No tab bar. Home is the hub. | 012 |
+| Dismissing | In niceflux's lists: a right-click / long-press menu in Nextflux's style, plus swipe on a phone, with Undo. | 029 |
+| A feed's page | Nextflux's feed view, with a niceflux strip: the layer and the reading record. | 023 |
+| Setup and Curate | A niceflux settings window in Nextflux's Settings style: Feeds, Setup, Account. Opens itself on first run. | 020, 027 |
 | Post history | Miniflux keeps posts for 180 days (`CLEANUP_ARCHIVE_READ_DAYS=180`). | 013 |
 | Stack | Python (FastAPI, psycopg, plain SQL), plain JavaScript with no build step, one container. | 014 |
-| Sign-in | Your Miniflux username and password, checked against its API. | 015 |
-| Deployment | Like linkflux: ghcr image built by GitHub Actions, beside Miniflux, behind HTTPS. | 016 |
+| Sign-in | Borrowed from Nextflux's stored account, checked with Miniflux; niceflux's own form as a fallback. | 015, 026 |
+| Deployment | Like linkflux: ghcr image built by GitHub Actions, beside Miniflux and in front of Nextflux, behind HTTPS. | 016, 028 |
 | Hidden feeds | Feeds hidden globally in Miniflux are hidden in niceflux too. | 017 |
 | Talking about | **Parked** (022): linkflux isn't ready. Was an optional page of linkflux's ranked links. | 000, 022 |
 
@@ -61,28 +65,30 @@ Miniflux's history, and you review the list once (§4.0, decision 020). Feeds ad
 | **Faves** | Favorite blogs. Their unread posts appear at the top of Home. A post leaves Faves after **7 days** unread (counted from when Miniflux fetched it). |
 | **Following** | One compact line per blog on Home. |
 | **Background** | Off Home. Still in its category's weekly digest. |
-| **Paused** | Paused in Miniflux (`disabled: true`): it stops fetching but keeps its posts. Hidden everywhere except Curate. |
+| **Paused** | Paused in Miniflux (`disabled: true`): it stops fetching but keeps its posts. Hidden everywhere except the settings window's Feeds. |
 | **Stream** | Beside the chain, for frequent posters. A page you visit on purpose, newest first. Posts drop off after `STREAM_DAYS` (2). Left out of the digests. |
 
 The chain runs **Faves → Following → Background → Paused → Unsubscribed**. Unsubscribing
-(`DELETE /v1/feeds/{id}`, which also deletes the feed's posts in Miniflux) is a separate action on
-Curate that asks you to confirm.
+(`DELETE /v1/feeds/{id}`, which also deletes the feed's posts in Miniflux) is a separate action in
+the settings window's Feeds (027) that asks you to confirm.
 
 **Paused** stays in step with Miniflux. Pausing in niceflux calls `PUT /v1/feeds/{id}` with
 `disabled: true`. A feed disabled in Miniflux shows as Paused in niceflux, and niceflux remembers its
 previous layer so resuming (in either app) puts it back.
 
 **Hidden feeds** (017): a feed with `hide_globally`, or in a category with `hide_globally`, is
-hidden from Home, the Stream and the digests, and gets no suggestions. Curate lists it, greyed, as
-"hidden in Miniflux".
+hidden from Home, the Stream and the digests, and gets no suggestions. The settings window lists it,
+greyed, as "hidden in Miniflux". Nextflux hides these feeds too.
 
 ### 3.2 Reading and skipping
 
 - **Read** means read in Miniflux, wherever it happened (001), one post at a time (007).
-- In niceflux's reader, a post counts as read and is marked read in Miniflux after **10 s**
-  (`BOUNCE_MS`), or right away on **Open original**. A quicker bounce leaves it unread (006). This
-  applies everywhere, the Stream included (017).
-- A **skip** is a dismiss (002), or a post marked read in bulk elsewhere (007). Skips are marked read
+- Posts are read in **Nextflux's reader**, which marks a post read as soon as it opens (021). The
+  10-second bounce guard (006) only applied to niceflux's own reader, which is archived; the read
+  poller records every one-at-a-time read.
+- A **skip** is a dismiss in niceflux's lists (002, 029), or a post marked read in bulk anywhere
+  (007), including Nextflux's "Mark above as read" and "Mark all as read". A single "Mark as read" in
+  Nextflux's own views looks like a read. Skips are marked read
   in Miniflux but never count as interest.
 - **Bulk reads** are detected from Miniflux's `changed_at`: every post changed by one action gets the
   same timestamp. Groups of `BULK_READ_MIN` (3) or more are skips. Confirmed against Miniflux 2.3.6
@@ -107,120 +113,121 @@ offers **Accept / Not now (30 days) / Never for this feed**.
 | One step up | Its **last 2 ratings both 👍** | 009 |
 | One step down | Its **last 2 ratings both ☹** | 009 |
 
-- Paused is never suggested back up; resume by hand on Curate. 👍👍 on Faves, or ☹☹ on Background,
-  suggests nothing.
+- Paused is never suggested back up; resume by hand in the settings window. 👍👍 on Faves, or ☹☹ on
+  Background, suggests nothing.
 - **Cooldowns:** no layer suggestion for a feed within 21 days of a manual layer change or a "Not
-  now". "Never" lasts until reset on Curate.
+  now". "Never" lasts until reset in the settings window.
 - **Where they show:** one card at a time at the bottom of Home, with dots and "Next →" showing more
-  are waiting (the dots stop at 5), and the full list on Curate. Never a pop-up.
+  are waiting (024); and on the feed it's about, where the feed strip opens by itself to show it
+  (023). Never a pop-up. Where the full list lives is decided with M4 (§8).
 - **Overload:** when more than `SUGGESTION_BACKLOG` (5) are waiting, Home's card becomes one prompt
-  about the pile ("9 suggestions are waiting, 6 of them moves to Following. Review them on Curate?").
+  about the pile ("9 suggestions are waiting, 6 of them moves to Following. Review them?").
 - Counts only see the last 180 days of posts (013). Constants live in one place, `suggest.py`.
 
-## 4. Screens
+## 4. Inside Nextflux
 
-> **Archived (022).** This section describes the standalone app, frozen as release `v0.1.0`. niceflux
-> now lives inside Nextflux (021); its screens are being redesigned there. The data behind each
-> screen carries over.
+niceflux draws itself into stock Nextflux (021). Everything not described here is Nextflux, unchanged.
+The standalone app's screens are archived with `v0.1.0` (022); its server side carries over.
 
-### 4.0 First run (020)
+### 4.1 How it appears (024, 028)
 
-Before Home, a **Set up** screen proposes a layer for every feed from the last 180 days in Miniflux,
-using the suggestion rules: already paused → Paused; more than about 5 posts a day → Stream; last 3
-read in a row, or 4 of the last 5 → Faves; at least 3 posts and none read one at a time →
-Background; the rest → Following. Grouped by layer, each feed with its reason and a selector. "Use
-these" applies them; "All in Following" skips. Hidden feeds aren't proposed. At the same time
-niceflux backfills `miniflux_read_log` from Miniflux's past reads, so suggestions have history from
-day one. Setup layers don't start the cooldown. Curate offers "Propose layers again".
+- **One item, "niceflux"**, in Nextflux's sidebar above "Articles" (on a phone, in its drawer), with
+  a ⚙ that opens the settings window (§4.8).
+- **Picking it** fills Nextflux's article column (on a phone, the screen) with niceflux's views, and
+  **Nextflux's floating bar** switches between **Home · Digests · Stream**. Nextflux's own views keep
+  their Starred · Unread · All.
+- **Posts open in Nextflux's reader**, which marks them read. Posts Nextflux hasn't synced on that
+  device open the original instead.
+- **Off switches:** "Turn off niceflux on this device" (settings window, Account) leaves only a muted
+  "niceflux · off" item to turn it back on; `NICEFLUX_OVERLAY=off` turns it off for every device.
+- **Self-pause:** if the Nextflux landmarks the overlay needs are missing (a Nextflux update moved
+  them), it stays out of the way and shows "niceflux paused: Nextflux changed".
 
-### 4.1 Navigation (012)
+### 4.2 Home (003, 004, 024)
 
-No tab bar or sidebar. **Home is the hub.** The Stream line and the Digests card open their pages,
-Curate (and Talking about, when set) is a link in Home's header, and a blog name opens its page.
-Every other page has a "‹ Home" link and its own hash route, since an installed PWA has no back
-button. On desktop, Stream, a digest or a blog page replaces the list pane and posts still open on
-the right; Curate takes the full width.
+No unread counts. ↻ sync in the header (019).
 
-### 4.2 Home (003, 004)
-
-Top to bottom:
-
-0. **Header:** "niceflux", a ↻ manual sync (019) with "synced 4 min ago" beside it, and the Curate
-   link.
-1. **Search box.** Typing "dyn" filters blogs by name, instantly, in the browser.
-2. **Faves:** each Faves blog with unread posts among its `FAVES_RECENT_POSTS` (3) most recent,
-   listing just those posts. A Faves blog with none drops into Following, marked ★, until it posts
+1. **Faves:** each unread Faves post as Nextflux's own article card (feed, title, reading time,
+   excerpt, image): unread posts among each Faves blog's `FAVES_RECENT_POSTS` (3) newest, fetched in
+   the last `FAVES_DAYS` (7). A Faves blog with none drops into Following, marked ★, until it posts
    again.
-3. **Following:** one line per blog (name, latest title, "3d ago"). Blogs with unread posts first,
-   then the rest by latest post, faded. Long, so it shows part at a time ("Show more").
-   A blog with no posts left in the 180-day window shows as "nothing in 6 months" at the bottom.
-4. **Stream line:** "Stream · updated 4 min ago". Never a count.
-5. **Digests card:** This week and Last week for each category, and "Older weeks".
-6. **One suggestion card** (§3.3).
+2. **Following:** one line per blog: icon, name, latest title, age. Blogs with unread posts first,
+   the rest faded. Blogs with nothing left in Miniflux's 180 days last, "nothing in 6 months".
+3. **One suggestion card** (§3.3).
 
-### 4.3 Post rows (011)
+### 4.3 Digests (004, 018)
 
-- A row shows the title and reading time. A Faves blog heading shows its name and the age of its
-  latest post. 👍/☹ are in the reader only.
-- **Desktop:** hovering (or keyboard focus) shows ✕ (dismiss) and ⋯ on a post, and "Dismiss N" on a
-  Faves blog heading, which dismisses the posts it shows.
-- **Mobile:** swipe a post or a blog heading left to dismiss. Long-press for the menu.
-- **Menu:** Dismiss, Open original ↗, Open in Nextflux ↗ (when `NEXTFLUX_URL` is set, linking to
-  `/feed/{feed_id}/article/{entry_id}`).
-- **Undo:** every dismiss shows an Undo toast for a few seconds. The write to Miniflux and the
-  `dismiss` event wait until it closes.
+Weeks newest first (This week, still filling up; Last week; then by date, back 180 days), each with
+its categories and post counts. One digest per Miniflux category per week, Sunday to Saturday in your
+Miniflux profile's timezone, covering every feed in the category except Stream, Paused and hidden
+feeds. A category opens its digest, grouped by blog, in the same column. Opening a post from a digest
+records the source, for the Background → Following trigger.
 
-### 4.4 Reader (005)
+### 4.4 Stream (004, 017)
 
-- Content comes from Miniflux's `GET /v1/entries/{id}`, so `http` images arrive through Miniflux's
-  media proxy (013). niceflux cleans it again with an allowlist and shows it in a sandboxed
-  `<iframe srcdoc>` with scripts off, with basic styles for text, images, code, quotes and tables.
-- **Desktop:** list on the left, post on the right. **Mobile:** full-screen, and back returns to the
-  list at the same scroll position.
-- Toolbar: Open original ↗, Dismiss, 👍, ☹ (and Next on mobile). Open original opens a new tab,
-  which an installed PWA shows as an in-app browser sheet.
-- **Summary-only feeds:** when the content is very short, say so and offer Open original.
+Posts from Stream feeds from the last `STREAM_DAYS` (2), newest first. Read posts faded.
 
-### 4.5 Stream (004, 017)
+### 4.5 Dismissing in niceflux's lists (029)
 
-Posts from Stream feeds, newest first, from the last `STREAM_DAYS` (2). Each row shows the title,
-blog and age. Read posts look read. Same row controls as §4.3.
+- **Right-click (desktop) or long-press (phone)** on a post in Home, a digest or the Stream opens a
+  menu in Nextflux's style: **Dismiss**, **Dismiss this blog's posts (N)** (Faves cards), **Open
+  feed**. Following lines (blogs, not posts) only offer Open feed.
+- **Swipe a post left** on a phone to dismiss it.
+- **Undo** toast after every dismiss; the write to Miniflux and the `dismiss` event wait until it
+  closes.
 
-### 4.6 Digests (004)
+### 4.6 Reader controls (025)
 
-One digest per Miniflux category per week, covering every feed in the category except Stream,
-Paused and hidden feeds. Posts are grouped by blog. Weeks run **Sunday to Saturday** in your
-Miniflux profile's timezone (018). **This week** is partial and fills up as posts arrive; when
-Saturday ends it becomes **Last week**. Older weeks are listed by date, as far back as Miniflux
-still has posts (180 days). Opening a post from a digest records the source, for
-the Background → Following trigger.
+- **👍 and ☹** join Nextflux's toolbar pill, before its Unread and Star. Tapping the active one clears
+  the rating.
+- **The feed's layer** is a chip after the feed's name at the top of the article ("Pell's Almanac ·
+  Faves ▾"). Menu: Faves, Following, Background, Stream, "Pause in Miniflux…" (confirm), "Open feed".
+- No Dismiss in the reader.
 
-### 4.7 Blog page
+### 4.7 The feed strip (023)
 
-Every post Miniflux still has for the feed, newest first, with read state. A layer selector, and
-the counts behind any suggestion ("you read 4 of the last 12").
+On a single feed's view in Nextflux (`/feed/{id}`), under Nextflux's header:
 
-### 4.8 Curate
+- **Closed:** the layer chip, squares for its recent posts (read one at a time, cleared in bulk,
+  dismissed, unread; newest first; up to 10), and "5 of 8".
+- **Opened (▾):** a one-tap layer control (Faves, Following, Background, Stream), a sentence ("You read
+  5 of its last 8 posts, one at a time"), and Open site ↗. Paused is in the chip's menu.
+- **A suggestion about this feed** opens the strip by itself, with Move / Not now / Never.
 
-- **Feeds:** every feed in one table: name, category, layer selector, last posted, posts in the last
-  30 days, recent posts read. Pause, resume and unsubscribe (with a confirm). Hidden feeds greyed.
-- **Suggestions:** the full list, with the same Accept / Not now / Never.
-- **Setup:** "Propose layers again" (020).
-- **Account:** sign out, and "Sign out everywhere".
+### 4.8 The settings window (027)
 
-### 4.9 Talking about (optional)
+Opened by the ⚙ on niceflux's sidebar item (on a phone, from Home's header). Styled like Nextflux's
+Settings; a full-screen sheet on a phone.
 
-linkflux's ranked links, from `LINKFLUX_URL/api/links`. The link on Home is hidden when the setting
-is unset or linkflux is unreachable.
+- **Feeds:** every feed with its category, last post, posts in 30 days, reading squares, layer menu,
+  and unsubscribe (with a confirm). Filters by layer. Hidden feeds greyed.
+- **Setup:** "Propose layers again". **On first run the window opens here by itself:** niceflux
+  proposes a layer for every feed from Miniflux's history (020): already paused → Paused; more than
+  about 5 posts a day → Stream; last 3 read in a row, or 4 of the last 5 → Faves; at least 3 posts
+  and none read one at a time → Background; the rest → Following. "Use these" applies them; "All in
+  Following" skips. It also backfills the read log. Setup layers don't start the cooldown.
+- **Account:** sign out of niceflux, sign out everywhere, and the per-device on/off switch.
+
+### 4.9 Signing in (015, 026)
+
+- The overlay borrows **Nextflux's stored account** (`accounts:v1` in local storage: an API token, or
+  a username and password) and sends it to niceflux once. niceflux checks it with Miniflux and only
+  accepts the user its own API key belongs to; then it sets a 90-day session cookie.
+- Signing out of Nextflux (its `nextflux:logout` event) signs out of niceflux.
+- **Fallback:** a small sign-in form in niceflux's column. Until signed in, the reader controls and
+  feed strip stay hidden.
 
 ## 5. How it works
 
 ```
-                 ┌──── read-only SQL ────▶ Miniflux tables: entries, feeds, categories, schema_version
- niceflux ───────┤
- (FastAPI + PWA) ├──── Miniflux API ─────▶ /v1/me, /v1/entries (content, mark read), /v1/feeds (refresh, pause)
-                 ├──── read/write SQL ───▶ niceflux schema
-                 └──── optional HTTP ────▶ linkflux /api/links
+ browser ──HTTPS──▶ niceflux ──┬── /niceflux/* ───────▶ niceflux's API, overlay.js, overlay.css
+ (Nextflux's                   └── everything else ───▶ Nextflux container (stock); HTML gets
+  hostname)                                              <script src="/niceflux/overlay.js">
+ Nextflux in the browser ─────────────── Miniflux API ──▶ Miniflux (directly, as before)
+
+ niceflux ─┬── read-only SQL ────▶ Miniflux tables: entries, feeds, categories, schema_version
+           ├── Miniflux API ─────▶ /v1/me, /v1/entries (mark read), /v1/feeds (refresh, pause, delete)
+           └── read/write SQL ───▶ niceflux schema
 ```
 
 ### 5.1 Reading Miniflux's database
@@ -240,7 +247,6 @@ All SQL against Miniflux's tables lives in one module, `niceflux/miniflux_db.py`
   `CLEANUP_ARCHIVE_READ_DAYS=180` (unread posts already last 180 days), and works within that window.
 - **Indexes:** "last N per feed" is a `LATERAL` join on `published_at`. niceflux adds no indexes to
   Miniflux's tables.
-- Post content is read through the API, not the table (§4.4).
 
 ### 5.2 Data model (`niceflux` schema)
 
@@ -331,54 +337,65 @@ asyncio tasks in the same process (014):
 
 ### 5.4 HTTP API
 
+Everything niceflux serves is under `/niceflux/`; every other path goes to Nextflux.
+
 | Method & path | Purpose |
 |---|---|
-| `POST /login`, `POST /logout` | Sign in with Miniflux credentials, sign out (015) |
-| `GET /api/session` | Signed in? Plus what the app needs: `nextflux_url`, whether linkflux is set |
-| `POST /api/sessions/revoke` | Sign out everywhere |
-| `GET /api/home` | Faves blogs and their posts, Following, Stream line, digests card, top suggestion |
-| `GET /api/setup`, `POST /api/setup` | First run (020): the proposed layers with reasons; apply a list of `{feed_id, layer}` |
-| `POST /api/sync` | Manual sync (019). Returns when niceflux's own sync is done; the client reloads after ~10 s |
-| `GET /api/stream` | Stream posts from the last `STREAM_DAYS` |
-| `GET /api/digests`, `GET /api/digests/{category_id}?week=YYYY-MM-DD` | Weeks and categories available; one digest (`week` is its Sunday) |
-| `GET /api/blogs/{feed_id}` | The feed's posts, layer and counts |
-| `PUT /api/feeds/{feed_id}/layer` | `{layer}`. Pausing or resuming also calls Miniflux. Starts the cooldown |
-| `DELETE /api/feeds/{feed_id}` | Unsubscribe in Miniflux (the UI confirms first) |
-| `GET /api/curate` | All feeds with layer, category, last post, volume, recent reads, hidden flag |
-| `GET /api/posts/{entry_id}/content` | Cleaned HTML from Miniflux's API (§4.4) |
-| `POST /api/posts/read` | `{entry_ids}`. Marks read in Miniflux (after `BOUNCE_MS` or Open original) |
-| `POST /api/dismiss` | `{posts: [{id, feed_id}], source}`. Marks read in Miniflux in one call and logs a `dismiss` for each (sent after Undo closes) |
-| `PUT /api/posts/{entry_id}/rating` | `{rating: 1 \| -1 \| 0, feed_id}` |
-| `POST /api/events` | Batched events, sent with `navigator.sendBeacon` |
-| `GET /api/suggestions`, `POST /api/suggestions/{id}/{accept\|later\|never}` | Suggestions |
-| `GET /api/talking` | Proxy to linkflux when `LINKFLUX_URL` is set, else 404 |
-| `GET /healthz` | Database, Miniflux API, schema guard, time of the last sync |
+| `GET /niceflux/overlay.js`, `/niceflux/overlay.css` | The overlay (no session needed) |
+| `POST /niceflux/login` | Sign in with Miniflux credentials: a username and password, or an API token (015, 026) |
+| `POST /niceflux/logout`, `POST /niceflux/api/sessions/revoke` | Sign out; sign out everywhere |
+| `GET /niceflux/api/session` | Signed in? |
+| `GET /niceflux/api/home` | Faves posts, Following, the top suggestion, `needs_setup`, last sync |
+| `GET /niceflux/api/digests`, `GET /niceflux/api/digests/{category_id}?week=YYYY-MM-DD` | Weeks and categories; one digest (`week` is its Sunday) |
+| `GET /niceflux/api/stream` | Stream posts from the last `STREAM_DAYS` |
+| `GET /niceflux/api/feeds/{feed_id}` | One feed's layer, reading record and any suggestion (the strip, the reader chip) |
+| `PUT /niceflux/api/feeds/{feed_id}/layer` | `{layer}`. Pausing or resuming also calls Miniflux. Starts the cooldown |
+| `DELETE /niceflux/api/feeds/{feed_id}` | Unsubscribe in Miniflux (the UI confirms first) |
+| `GET /niceflux/api/curate` | Every feed for the settings window's Feeds |
+| `GET /niceflux/api/setup`, `POST /niceflux/api/setup` | First run (020): proposals; apply a list of `{feed_id, layer}` |
+| `POST /niceflux/api/sync` | Manual sync (019) |
+| `POST /niceflux/api/dismiss` | `{posts: [{id, feed_id}], source}`, sent after Undo closes |
+| `GET /niceflux/api/posts/{entry_id}/rating`, `PUT …` | `{rating: 1 \| -1 \| 0, feed_id}` |
+| `POST /niceflux/api/events` | `open` events with their source, batched |
+| `GET /niceflux/api/suggestions`, `POST /niceflux/api/suggestions/{id}/{accept\|later\|never}` | Suggestions (M4) |
+| `GET /healthz` | Database, Miniflux, schema guard, last sync, and whether Nextflux answers |
 
-### 5.5 Front end
+### 5.5 The proxy and the overlay
 
-- Plain JavaScript, CSS and HTML, no build step (014): `static/app.html`, `static/app.js` (hash
-  router, views, gestures, event batching), `static/sw.js`, `static/manifest.webmanifest`, icons
-  (192, 512, maskable). `/sw.js` is served from the root so it covers the whole app.
-- Plain and grey for the prototype, with dark mode. Visual style is refined later (000, step 8).
-- **Service worker:** cache-first for the app shell, network-first for reads, keeping the last
-  response so the app opens instantly and works read-only offline.
+- **The proxy:** niceflux streams every non-`/niceflux/` request to `NEXTFLUX_UPSTREAM` and back.
+  For HTML responses (Nextflux serves the same `index.html` for every app route) it adds
+  `<script type="module" src="/niceflux/overlay.js">`, unless `NICEFLUX_OVERLAY=off`. Nextflux's
+  service worker caches that page, so the cached copy carries the script too.
+- **The overlay:** plain JavaScript and CSS, no build step (014), `overlay.js` and `overlay.css`. It
+  waits for Nextflux to draw, finds its landmarks (sidebar, article column, toolbar labels, feed
+  header), and adds niceflux's pieces next to them, re-adding them when React redraws (a
+  `MutationObserver`). It styles itself with Nextflux's own CSS variables, so themes and dark mode
+  follow.
+- **Navigation:** opening a post sets the address to `/feed/{feed_id}/article/{entry_id}` and tells
+  Nextflux's router (`history.pushState` plus a `popstate` event), so Nextflux opens its own reader.
+  The overlay watches the address to know which article or feed is showing.
+- **Self-pause and switches:** §4.1.
 
-### 5.6 Sign-in (015)
+### 5.6 Sign-in (015, 026)
 
-- `/login` checks the username and password with Miniflux's `GET /v1/me` (HTTP Basic auth). Only the
-  user `MINIFLUX_API_KEY` belongs to can sign in. The password is never stored.
-- A session is a random id in an `HttpOnly; Secure; SameSite=Lax` cookie, valid for 90 days. Every
-  route except `/login`, `/healthz` and the static shell needs one. Failed logins are rate-limited.
+- `POST /niceflux/login` checks the credentials with Miniflux's `GET /v1/me`: HTTP Basic auth for a
+  username and password, `X-Auth-Token` for an API token. Only the user `MINIFLUX_API_KEY` belongs to
+  can sign in. Nothing is stored but the session.
+- A session is a random id in an `HttpOnly; Secure; SameSite=Lax` cookie with `Path=/niceflux`, valid
+  for 90 days; niceflux stores only its SHA-256. Every `/niceflux/api` route needs one. Failed logins
+  are rate-limited.
 - Changing the Miniflux password doesn't end existing sessions; use "Sign out everywhere".
-- Doesn't work if Miniflux runs with `DISABLE_LOCAL_AUTH`, since its API then refuses Basic auth.
+- Basic auth doesn't work if Miniflux runs with `DISABLE_LOCAL_AUTH`; an API token still does.
 
 ### 5.7 Deployment (016)
 
 - Copied from linkflux: `python:3.12-slim`, non-root, `/healthz` healthcheck. GitHub Actions runs
   pytest against Postgres 17, then publishes `ghcr.io/ty-fi/niceflux` (amd64 and arm64) tagged
   `latest`, by version and by commit.
-- Behind the same reverse proxy as Miniflux and Nextflux, on its own hostname, over HTTPS (the PWA
-  and the `Secure` cookie need it).
+- **In front of Nextflux** (028): the reverse proxy points Nextflux's hostname at niceflux, which
+  reaches the Nextflux container over the compose network (`NEXTFLUX_UPSTREAM`). Nextflux needs no
+  published port. HTTPS is required (the `Secure` cookie). If niceflux is down, point the proxy
+  straight back at Nextflux.
 - It must share Miniflux's Postgres. A one-shot `niceflux-db-init` service (016) runs on every
   `docker compose up`, after Miniflux is healthy (so its tables exist), as the Postgres superuser.
   It creates a least-privilege `niceflux` role if missing, sets its password from `.env`, makes it
@@ -401,12 +418,13 @@ asyncio tasks in the same process (014):
       DATABASE_URL: postgresql://niceflux:${NICEFLUX_DB_PASSWORD}@db/miniflux
       MINIFLUX_URL: http://miniflux:8080
       MINIFLUX_API_KEY: ${NICEFLUX_MINIFLUX_API_KEY}
-      NEXTFLUX_URL: https://nextflux.example.com   # public URL, for "Open in Nextflux" links
+      NEXTFLUX_UPSTREAM: http://nextflux:3000      # the stock Nextflux container
   miniflux:
     environment:
       CLEANUP_ARCHIVE_READ_DAYS: 180   # keep read posts as long as unread ones (013)
   ```
 
+- Nextflux can keep auto-updating (Watchtower): the overlay pauses itself if Nextflux's page changes.
 - In Nextflux, leave "mark as read on scroll" off. It sends one call per post, so posts you scroll
   past would count as read (013).
 
@@ -416,60 +434,50 @@ asyncio tasks in the same process (014):
 |---|---|---|
 | `DATABASE_URL` | required | Miniflux's Postgres, as the `niceflux` role |
 | `MINIFLUX_URL`, `MINIFLUX_API_KEY` | required | Miniflux's API |
-| `NEXTFLUX_URL` | unset | Nextflux's public URL. Enables "Open in Nextflux" |
-| `LINKFLUX_URL` | unset | Enables the Talking about page |
+| `NEXTFLUX_UPSTREAM` | required | Where the Nextflux container answers, e.g. `http://nextflux:3000` |
+| `NICEFLUX_OVERLAY` | `on` | `off` makes niceflux a pure pass-through to Nextflux |
 | `FAVES_RECENT_POSTS` | `3` | How many of a Faves blog's newest posts are checked for unread ones |
 | `FAVES_DAYS` | `7` | A post leaves Faves after this many days unread |
 | `STREAM_DAYS` | `2` | How long posts stay on the Stream page |
 
-Trigger counts, `BOUNCE_MS`, `BULK_READ_MIN` and `SUGGESTION_BACKLOG` are constants in `suggest.py`,
+Trigger counts, `BULK_READ_MIN` and `SUGGESTION_BACKLOG` are constants in `suggest.py`,
 not settings.
 
-## 6. Prototype build plan
+## 6. Build plan
 
-Each milestone leaves something usable. Tests run with pytest against a real Postgres loaded with a
-fixture of Miniflux's tables; Miniflux API calls go through a mocked `httpx` transport.
+**Done, archived as `v0.1.0`** (022): M0 skeleton, M1 sign-in, setup, Home and reader, M2 dismiss and
+signals, M3 the Stream, digests, blog pages and Curate, all as a standalone app. The server side
+(feed sync, schema guard, sign-in, setup proposals, read poller, events, dismisses, ratings, and the
+data for Home, digests, Stream and Curate) carries over.
 
-**M0 · Skeleton**
-- Repo layout copied from linkflux: `niceflux/` (`config.py`, `db.py`, `miniflux_db.py`,
-  `miniflux_api.py`, `main.py`), `pyproject.toml`, requirements, Dockerfile, CI, `deploy/`.
-- `niceflux` schema migration, feed sync (including resubscribe and Paused mirroring), schema guard,
-  `/healthz`.
-- Tests: user scoping, hidden feeds, the 180-day window, resubscribe re-matching.
+Each overlay milestone leaves something usable. Tests: pytest against Postgres with a fixture of
+Miniflux's tables, and scripted Chrome runs against a real Miniflux 2.3.6 and stock Nextflux.
 
-**M1 · Read on your phone**
-- Sign-in and sessions.
-- Home: search, Faves, Following, ★ blogs, "nothing in 6 months".
-- Reader: content from the API, cleaned, sandboxed, two panes on desktop, full-screen on mobile.
-  Marks read after `BOUNCE_MS` or on Open original. Open in Nextflux.
-- First-run setup (020): history from Miniflux (one-at-a-time vs bulk reads, posting rates), the
-  proposals, the review screen, and backfilling `miniflux_read_log`. Layers can also be set by hand
-  from a simple selector. The ↻ manual sync (019). Manifest and icons so it
-  installs.
-- Tests: each setup rule and its precedence, bulk vs one-at-a-time history, Home ordering and Faves rules (`FAVES_RECENT_POSTS`, `FAVES_DAYS`), sign-in, the mark-read
-  call.
+**O1 · Front door**
+- Move niceflux's own routes under `/niceflux/`; the pass-through proxy to `NEXTFLUX_UPSTREAM`, with
+  the script added to HTML; `NICEFLUX_OVERLAY`.
+- `overlay.js`: find Nextflux's landmarks or self-pause; the sidebar item; the per-device switch.
+- Sign-in by borrowing Nextflux's account, with the form as fallback (026).
+- Remove the standalone front end. Check Nextflux's service worker caches the page with the script.
 
-**M2 · Dismiss and signals**
-- Post-row gestures: hover on desktop, swipe on mobile, menu, Undo toast. Dismiss a post or a blog.
-- Events (with `source`), 👍/☹ in the reader, the read poller and bulk-read grouping.
-- Tests: bulk grouping by `changed_at`, dismiss after Undo, events.
+**O2 · niceflux's views**
+- Home (Faves cards, Following lines, suggestion slot), Digests and Stream in Nextflux's column, with
+  the floating bar. Posts open in Nextflux's reader; `open` events with their source.
+- Dismiss: the menu, swipe on a phone, Undo (029).
 
-**M3 · The other places**
-- Stream, Digests (this week and older), the blog page, Curate (feed table, pause, resume,
-  unsubscribe, hidden feeds, sign out everywhere). Talking about, if set.
-- Tests: digest grouping, exclusions and week boundaries (Sunday start, the profile's timezone),
-  Stream window, pause and resume round trip.
+**O3 · In Nextflux's own views**
+- Reader controls: 👍/☹ in the toolbar pill, the layer chip by the feed's name (025).
+- The feed strip on feed views (023).
+
+**O4 · The settings window**
+- Feeds, Setup (opens itself on first run), Account (sign out, the switch) (027).
 
 **M4 · Suggestions**
-- `suggest.py`: every trigger in §3.3, cooldowns, "Never". The card on Home with dots and Next, the
-  list on Curate, the overload prompt.
-- Tests: table-driven fixtures for each trigger, cooldowns, and that nothing moves without Accept.
+- `suggest.py`: every trigger in §3.3, cooldowns, "Never". The card on Home, the feed strip, the full
+  list, the overload prompt.
 
-**M5 · Offline and install**
-- Service worker. Install and test on Android Chrome and iOS Safari through the reverse proxy.
-
-**Refined by using the prototype** (000): the views' layout (step 4), suggestion wording, the
-overload prompt and the new-feed Stream prompt (step 6), and visual style (step 8).
+**Refined by using it:** suggestion wording, the overload prompt, the new-feed Stream prompt, and how
+closely niceflux's pieces match Nextflux's look.
 
 ## 7. After the prototype
 
@@ -479,25 +487,26 @@ overload prompt and the new-feed Stream prompt (step 6), and visual style (step 
   repeated title words), and saved searches would lift matching posts into Faves. Open items: what a
   rule can do, how suggestions are found, reviewing rules that misfire, editing, and whether a rule
   is suggested before a ☹☹ demotion when the posts share a pattern (009).
-- **Reader polish:** footnote pop-ups, resume position, math and large tables, offline caching of
-  read posts, keyboard navigation, having Miniflux fetch full content for summary-only feeds.
 - **Other ideas:** an offline rating queue, an Android share target to subscribe to a blog (writes to
   Miniflux, so decide then).
 
 ## 8. Open questions
 
-- **Starting values:** trigger counts and `BOUNCE_MS` are guesses until real use. Curate shows the
-  raw counts so they're easy to tune.
+- **Where the full list of suggestions lives** (overload prompt, "Never" resets): likely a section in
+  the settings window. Decide with M4.
+- **Starting values:** trigger counts are guesses until real use. The settings window shows the raw
+  counts so they're easy to tune.
 - **Multi-device:** state is on the server, so phone and desktop share it, with last write wins.
 
-To watch in the prototype: whether swipe-to-dismiss is easy to discover (011), whether Stream and
-Digests feel buried at the bottom of Home (012), and whether 180 days is enough for rare posters
-(013).
+To watch: whether swipe-to-dismiss is easy to discover (011, 029), whether Faves cards push
+Following too far down (024), whether 180 days is enough for rare posters (013), and how often a
+Nextflux update makes the overlay pause (028).
 
 ## 9. Non-goals
 
 - Replacing Miniflux for fetching, subscription management or full-text search.
 - Writing layers or rules into Miniflux categories or filters, or writing to Miniflux's tables.
-- Any dependency on linkflux beyond the optional Talking about page.
+- Forking Nextflux. niceflux adds to stock Nextflux and can be switched off.
+- Talking about (linkflux's links): parked (022).
 - Opaque ranking. Every suggestion has a one-sentence, numeric explanation.
 - Multi-user support.
