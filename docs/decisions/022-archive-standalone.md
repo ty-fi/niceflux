@@ -26,7 +26,10 @@ Replaced (the standalone front end: `static/app.*`, its manifest, icons and serv
 Still needs a home inside Nextflux (designed with the overlay):
 - **First-run setup** (020) and **Curate** (feed table, unsubscribe, "propose layers again",
   sign out). Options include a niceflux page under `/niceflux/` reached from the sidebar group.
-- **Blog pages** and **Talking about**.
+- **Blog pages** (a feed's posts, how each was read, its layer). Likely a niceflux strip at the top
+  of Nextflux's own feed view (`/feed/{id}`).
+- ~~**Talking about**~~ Parked 2026-12-17: linkflux isn't ready for it. Not built in the overlay;
+  `LINKFLUX_URL` and `/api/talking` go with the standalone front end.
 
 ## For anyone running `:dev`
 
