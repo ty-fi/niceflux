@@ -1,0 +1,102 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>08 Reader controls</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; background: #d9d9d9; color: #111; padding: 28px; width: 1380px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .intro { color: #444; font-size: 14px; margin-bottom: 22px; max-width: 1300px; }
+  .opt { margin-bottom: 36px; }
+  .olabel { font-weight: 700; font-size: 18px; margin-bottom: 4px; }
+  .osub { color: #444; font-size: 13.5px; margin-bottom: 12px; max-width: 1300px; }
+  .row { display: flex; gap: 30px; align-items: flex-start; }
+  .cap { font-size: 12.5px; color: #555; font-weight: 600; margin: 0 0 6px 2px; }
+  /* desktop: the reader pane only (x 594..1440 of the full screenshot), top 600px */
+  .desk { position: relative; width: 846px; height: 600px; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15);
+          background: url(nx-2-article.png) -594px 0 / 1440px 900px no-repeat; }
+  .phone { position: relative; width: 390px; height: 844px; border-radius: 30px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15);
+           background: url(nx-5-mobile-article.png) 0 0 / 390px 844px no-repeat; }
+  .new { outline: 3px solid #e8590c; outline-offset: 2px; }
+  .pill { position: absolute; display: flex; align-items: center; gap: 2px; background: #fff; border: 1px solid #e4e4e4; border-radius: 20px; padding: 0 6px; height: 38px; box-shadow: 0 1px 4px rgba(0,0,0,.07); font-size: 15px; }
+  .pill .b { min-width: 34px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 15px; color: #333; }
+  .pill .b.on { background: #e9eefc; }
+  .pill .layer { font-size: 13px; font-weight: 600; padding: 0 10px; gap: 5px; }
+  .pill .layer i { width: 8px; height: 8px; border-radius: 50%; background: #2b59d9; display: inline-block; }
+  .pill .div { width: 1px; height: 20px; background: #e4e4e4; margin: 0 4px; }
+  .chip { position: absolute; display: inline-flex; align-items: center; gap: 5px; border: 1px solid #dcdcdc; border-radius: 12px; padding: 1px 9px; font-size: 12.5px; font-weight: 600; background: #fff; color: #333; }
+  .chip i { width: 7px; height: 7px; border-radius: 50%; background: #2b59d9; display: inline-block; }
+  .menu { position: absolute; background: #fff; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 4px 0; width: 210px; font-size: 13.5px; z-index: 4; }
+  .menu div { padding: 7px 12px; display: flex; justify-content: space-between; } .menu div.on { font-weight: 650; } .menu small { color: #999; font-size: 11.5px; } .menu hr { border: 0; border-top: 1px solid #eee; margin: 3px 0; }
+  .endpanel { position: absolute; background: #fff; border-top: 1px solid #e6e6e6; padding: 18px 0 0; }
+  .endpanel .q { font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+  .endpanel .btnrow { display: flex; gap: 10px; margin-bottom: 14px; }
+  .endpanel .bt { border: 1px solid #ddd; border-radius: 20px; padding: 7px 16px; font-size: 15px; background: #fff; }
+  .endpanel .bt small { color: #777; font-size: 13px; margin-left: 4px; }
+  .endpanel .layerline { color: #555; font-size: 13.5px; display: flex; align-items: center; gap: 8px; }
+  .white { position: absolute; background: #fff; }
+  .tag { position: absolute; background: #e8590c; color: #fff; font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 6px; z-index: 5; white-space: nowrap; }
+</style></head><body>
+
+<h1>Reader controls · the feed's layer and 👍 / ☹ in Nextflux's reader</h1>
+<p class="intro">Drawn on Nextflux's real reader, desktop and phone. <b style="color:#e8590c">Orange</b> is what niceflux adds. Two controls: <b>the post's feed layer</b> (shows where this blog sits; a menu moves it) and <b>👍 / ☹</b> (decision 009: two of the same in a row suggest moving the feed up or down). <b>No Dismiss here:</b> Nextflux marks a post read when you open it, so skipping happens in the lists, not the reader. Nextflux's own buttons (Close, Previous/Next, Unread, Star, Share, Reader view, Full view) are untouched.</p>
+
+<!-- A -->
+<div class="opt">
+  <div class="olabel">A · A niceflux pill beside Nextflux's</div>
+  <div class="osub">A second pill in Nextflux's style, next to its toolbar on desktop: layer chip, 👍, ☹. On a phone there isn't room at the top, so the same pill floats at the bottom of the screen, where Nextflux's own floating bar sits in its lists. Always visible, clearly niceflux's, one tap to rate.</div>
+  <div class="row">
+    <div><div class="cap">Desktop</div><div class="desk">
+      <div class="pill new" style="left:470px; top:16px;"><span class="b layer"><i></i>Faves ▾</span><span class="div"></span><span class="b on">👍</span><span class="b">☹</span></div>
+      <div class="menu" style="left:470px; top:62px;"><div class="on">Faves <small>current</small></div><div>Following</div><div>Background</div><div>Stream</div><hr><div>Pause in Miniflux…</div><div>Open feed</div></div>
+      <div class="tag" style="left:690px; top:66px;">👍 is on: you rated it</div>
+    </div></div>
+    <div><div class="cap">Phone</div><div class="phone">
+      <div class="pill new" style="left:85px; bottom:28px;"><span class="b layer"><i></i>Faves ▾</span><span class="div"></span><span class="b">👍</span><span class="b">☹</span></div>
+    </div></div>
+  </div>
+</div>
+
+<!-- B -->
+<div class="opt">
+  <div class="olabel">B · Folded into Nextflux's toolbar and article header</div>
+  <div class="osub">👍 and ☹ join Nextflux's own pill, before its Unread and Star, so the toolbar reads as one. The layer becomes a small chip after the feed's name at the top of the article ("Pell's Almanac · Faves ▾"), which is where you'd look to see what blog this is. Looks the most built-in; on a phone the pill grows by two icons.</div>
+  <div class="row">
+    <div><div class="cap">Desktop</div><div class="desk">
+      <div class="pill new" style="left:582px; top:16px; padding-right:2px;"><span class="b">👍</span><span class="b">☹</span><span class="div"></span><span style="width:178px;height:30px;background:url(nx-2-article.png) -1252px -20px / 1440px 900px no-repeat;display:block"></span></div>
+      <div class="chip new" style="left:240px; top:80px;"><i></i>Faves ▾</div>
+      <div class="tag" style="left:330px; top:104px;">the feed's layer, by its name</div>
+    </div></div>
+    <div><div class="cap">Phone</div><div class="phone">
+      <div class="white" style="left:150px; top:6px; width:236px; height:42px;"></div>
+      <div class="pill new" style="left:140px; top:7px; padding-right:2px;"><span class="b">👍</span><span class="b">☹</span><span class="div"></span><span style="width:146px;height:30px;background:url(nx-5-mobile-article.png) -238px -11px / 390px 844px no-repeat;display:block"></span></div>
+      <div class="chip new" style="left:150px; top:72px;"><i></i>Faves ▾</div>
+    </div></div>
+  </div>
+</div>
+
+<!-- C -->
+<div class="opt">
+  <div class="olabel">C · At the end of the post</div>
+  <div class="osub">Nothing added at the top. When you reach the end of a post, a small panel asks "How was it?" with 👍 and ☹, and says which layer the blog is in, with the menu to move it. Rating happens at the natural moment, after reading; nothing competes with Nextflux's toolbar. But posts you stop reading partway never get the question.</div>
+  <div class="row">
+    <div><div class="cap">Desktop (scrolled to the end)</div><div class="desk">
+      <div class="white" style="left:100px; top:300px; width:640px; height:300px;"></div>
+      <div class="endpanel new" style="left:111px; top:330px; width:616px;">
+        <div class="q">How was it?</div>
+        <div class="btnrow"><span class="bt">👍<small>More like this</small></span><span class="bt">☹<small>Not for me</small></span></div>
+        <div class="layerline">Pell's Almanac is in <span class="chip" style="position:static"><i></i>Faves ▾</span><span style="color:#2b59d9">Open feed</span></div>
+        <div style="height:14px"></div>
+      </div>
+    </div></div>
+    <div><div class="cap">Phone (scrolled to the end)</div><div class="phone">
+      <div class="white" style="left:0; top:470px; width:390px; height:374px;"></div>
+      <div class="endpanel new" style="left:20px; top:500px; width:350px;">
+        <div class="q">How was it?</div>
+        <div class="btnrow"><span class="bt">👍<small>More like this</small></span><span class="bt">☹<small>Not for me</small></span></div>
+        <div class="layerline">Pell's Almanac is in <span class="chip" style="position:static"><i></i>Faves ▾</span></div>
+        <div style="height:14px"></div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+</body></html>
