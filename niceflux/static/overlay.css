@@ -74,6 +74,7 @@ html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item) {
 .nf-row-feed { font-weight: 700; }
 .nf-row-title { font-weight: 600; font-size: .9375rem; margin-top: 2px; }
 .nf-row.nf-read .nf-row-title { color: var(--muted-foreground); font-weight: 500; }
+.nf-card.nf-read .card-title, .nf-card.nf-read .card-preview, .nf-card.nf-read .card-image { opacity: .55; }
 .nf-card { touch-action: pan-y; transition: transform .15s ease; }
 .nf-swiping { transition: none !important; }
 @media (hover: none) {

@@ -27,6 +27,9 @@ const state = {
   data: {},              // last response per view
   pending: new Map(),    // dismisses waiting for Undo
   postMeta: new Map(),   // entry id -> {feed_id, layer, rating, feed_title}
+  opened: new Map(),     // entry id -> when it was opened here; counts as read until a later fetch (031)
+  lastOpenAt: 0,         // views fetched before this are fetched again when shown (031)
+  kept: null,            // {post, blog}: the Faves post open in the reader keeps its card until you move on (031)
   paused: false,
   stripOpen: false,
   lastPath: location.pathname,
@@ -244,8 +247,12 @@ function onRouteChange(from, to) {
   const openedFrom = history.state?.nfMode;
   if (openedFrom && openedFrom !== state.mode) setMode(openedFrom);
   else if (!openedFrom && state.mode && /^\/(feed|category)\//.test(to)) setMode(null);
-  // Back in the list after reading: refresh niceflux's view (read state changed).
-  if (state.mode && /\/article\//.test(from) && !/\/article\//.test(to)) loadView(true);
+  // A post opened anywhere (here or in Nextflux's lists) is read: Nextflux marks it on open (031).
+  const opened = to.match(/\/article\/(\d+)/);
+  if (opened) noteOpened(Number(opened[1]));
+  // Moving on from a post (to the next one, or back to the list): refresh niceflux's view, so read
+  // posts leave Faves and their blogs take their place in Following (031).
+  if (state.mode && /\/article\//.test(from)) loadView(true);
   markSelected();
 }
 
@@ -265,7 +272,9 @@ async function boot() {
   setTimeout(checkLandmarks, LANDMARK_WAIT_MS);
   if (state.signedIn && localStorage.getItem(OFF_KEY) !== "1") {
     try {
+      const at = Date.now();
       const home = await api("/home");
+      home._at = at;
       state.data.home = home;
       if (home.needs_setup) openSettings("setup", { firstRun: true });  // first run (027)
     } catch (e) { report(e); }
@@ -395,10 +404,16 @@ async function loadView(refresh) {
   if (!scroll || !state.signedIn) return;
   const mode = state.mode;
   const view = viewName();
+  const cached = state.data[mode];
+  // Show what we have, and fetch again if asked to, or if a post was opened since (031).
+  if (!refresh && cached) {
+    draw(scroll, view, cached);
+    if (cached._at > state.lastOpenAt) return;
+  }
   try {
+    const at = Date.now();
     let data;
-    if (!refresh && state.data[mode]) data = state.data[mode];
-    else if (view === "home") data = await api("/home");
+    if (view === "home") data = await api("/home");
     else if (view === "digests") data = await api("/digests");
     else if (view === "stream") data = await api("/stream");
     else if (view === "digest") {
@@ -406,17 +421,23 @@ async function loadView(refresh) {
       data = await api(`/digests/${cat}${week ? `?week=${week}` : ""}`);
       if (refresh || !state.data.digests) state.data.digests = await api("/digests");
     }
+    data._at = at;
+    forgetOpened(at);
     state.data[mode] = data;
     if (state.mode !== mode) return;
-    const keep = scroll.scrollTop;
-    fill(scroll, renderColumn(view, data));
-    scroll.scrollTop = keep;
-    ensureDigestPage(true);
-    markSelected();
+    draw(scroll, view, data);
   } catch (e) {
     if (e instanceof SignedOut) { renderSignIn(scroll); return; }
     fill(scroll, h("div", { class: "nf-empty" }, e.message));
   }
+}
+
+function draw(scroll, view, data) {
+  const keep = scroll.scrollTop;
+  fill(scroll, renderColumn(view, data));
+  scroll.scrollTop = keep;
+  ensureDigestPage(true);
+  markSelected();
 }
 
 function renderSignIn(scroll) {
@@ -461,19 +482,50 @@ async function manualSync(event, label) {
 
 const isPending = (id) => [...state.pending.values()].some((item) => item.posts.some((p) => p.id === id));
 
+// Opened posts count as read at once, without waiting for Miniflux (031). Data fetched a little after
+// the open is trusted instead, so a post marked unread again in the reader shows as unread.
+const OPEN_GRACE_MS = 3000;
+const isRead = (post) => post.read || state.opened.has(post.id);
+
+function noteOpened(id) {
+  state.opened.set(id, Date.now());
+  state.lastOpenAt = Date.now();
+}
+
+function forgetOpened(fetchedAt) {
+  for (const [id, at] of state.opened) if (at < fetchedAt - OPEN_GRACE_MS) state.opened.delete(id);
+}
+
+// The Faves post open in the reader keeps its card, faded, until you move on, even once Miniflux has
+// it as read and Home no longer lists it (031).
+function keepOpenCard(faves, following) {
+  const kept = state.kept;
+  const openId = Number(location.pathname.match(/\/article\/(\d+)/)?.[1]);
+  if (!kept || kept.post.id !== openId || faves.some((b) => b.posts.some((p) => p.id === openId))) return following;
+  const time = (iso) => new Date(iso).getTime();
+  const blog = faves.find((b) => b.feed_id === kept.blog.feed_id);
+  if (blog) blog.posts = [...blog.posts, kept.post].sort((a, b) => time(b.published_at) - time(a.published_at));
+  else {
+    faves.push({ ...kept.blog, posts: [kept.post] });
+    faves.sort((a, b) => time(b.latest_at) - time(a.latest_at));
+  }
+  return following.filter((b) => b.feed_id !== kept.blog.feed_id);
+}
+
 function renderHome(home) {
   const parts = [];
   const faves = home.faves.map((b) => ({ ...b, posts: b.posts.filter((p) => !isPending(p.id)) })).filter((b) => b.posts.length);
+  const following = keepOpenCard(faves, home.following);
   if (faves.length) {
     parts.push(h("div", { class: "nf-sec" }, "Faves"));
     for (const blog of faves) for (const post of blog.posts) parts.push(card(post, blog));
   }
-  if (home.following.length) {
+  if (following.length) {
     parts.push(h("div", { class: "nf-sec" }, "Following"));
-    for (const blog of home.following) parts.push(followingLine(blog));
+    for (const blog of following) parts.push(followingLine(blog));
   }
   if (home.suggestion) parts.push(h("div", { class: "nf-suggestion" }, home.suggestion.sentence || ""));
-  if (!faves.length && !home.following.length) {
+  if (!faves.length && !following.length) {
     parts.push(h("div", { class: "nf-empty" }, "Nothing on Home yet. Move feeds to Faves or Following in niceflux's settings (⚙)."));
   }
   return parts;
@@ -481,10 +533,10 @@ function renderHome(home) {
 
 function card(post, blog) {
   const el = h("div", {
-    class: "nf-card cursor-pointer select-none overflow-hidden p-2 rounded-xl relative transition-background duration-200 bg-transparent hover:bg-popover/70",
+    class: `nf-card${isRead(post) ? " nf-read" : ""} cursor-pointer select-none overflow-hidden p-2 rounded-xl relative transition-background duration-200 bg-transparent hover:bg-popover/70`,
     "data-nf-post": post.id, tabindex: 0,
-    onclick: () => openPost(post, "home"),
-    onkeydown: (e) => { if (e.key === "Enter") openPost(post, "home"); },
+    onclick: () => openPost(post, "home", blog),
+    onkeydown: (e) => { if (e.key === "Enter") openPost(post, "home", blog); },
   },
     h("div", { class: "card-content flex flex-col gap-1" },
       h("div", { class: "card-header flex flex-col gap-1" },
@@ -567,7 +619,7 @@ function digestPage(data, inColumn) {
 
 function story(post) {
   const el = h("div", {
-    class: `nf-story${post.read ? " nf-read" : ""}`, "data-nf-post": post.id, tabindex: 0,
+    class: `nf-story${isRead(post) ? " nf-read" : ""}`, "data-nf-post": post.id, tabindex: 0,
     onclick: () => openPost(post, "digest"),
     onkeydown: (e) => { if (e.key === "Enter") openPost(post, "digest"); },
   },
@@ -609,7 +661,7 @@ function renderStream(data) {
 
 function postRow(post, source, showFeed) {
   const el = h("div", {
-    class: `nf-row${post.read ? " nf-read" : ""}`, "data-nf-post": post.id, tabindex: 0,
+    class: `nf-row${isRead(post) ? " nf-read" : ""}`, "data-nf-post": post.id, tabindex: 0,
     onclick: () => openPost(post, source),
     onkeydown: (e) => { if (e.key === "Enter") openPost(post, source); },
   },
@@ -623,12 +675,14 @@ function postRow(post, source, showFeed) {
 
 // ---- opening posts in Nextflux's reader
 
-function openPost(post, source) {
+function openPost(post, source, blog = null) {
+  noteOpened(post.id);
+  state.kept = blog ? { post, blog } : null;
   api("/events", { method: "POST", body: { events: [{ kind: "open", entry_id: post.id, feed_id: post.feed_id, source }] } }).catch(() => {});
   // Remember the niceflux view on the entry we're leaving, so Back returns to it.
   if (state.mode) history.replaceState({ ...(history.state || {}), nfMode: state.mode }, "");
   navigate(`/article/${post.id}`);
-  markSelected();
+  rerender();  // shows it as read straight away; the refresh comes when you move on (031)
 }
 
 function openFeed(feedId) {
@@ -650,9 +704,9 @@ function markSelected() {
 function addPostGestures(el, post, blog, source) {
   const menuItems = () => {
     const items = [];
-    if (!post.read) items.push({ label: "Dismiss", run: () => dismiss([post], source) });
+    if (!isRead(post)) items.push({ label: "Dismiss", run: () => dismiss([post], source) });
     if (blog) {
-      const unread = blog.posts.filter((p) => !p.read && !isPending(p.id));
+      const unread = blog.posts.filter((p) => !isRead(p) && !isPending(p.id));
       if (unread.length > 1) items.push({ label: `Dismiss this blog's posts (${unread.length})`, run: () => dismiss(unread, source, `${blog.title}: ${unread.length} posts`) });
     }
     items.push({ label: "Open feed", run: () => openFeed(post.feed_id || blog?.feed_id) });
@@ -670,7 +724,7 @@ function addPostGestures(el, post, blog, source) {
     if (!start) return;
     const mx = e.clientX - start.x, my = e.clientY - start.y;
     if (Math.abs(mx) > 8 || Math.abs(my) > 8) { clearTimeout(pressTimer); pressTimer = null; }
-    if (!swiping && !post.read && mx < -12 && Math.abs(mx) > Math.abs(my) * 1.5) {
+    if (!swiping && !isRead(post) && mx < -12 && Math.abs(mx) > Math.abs(my) * 1.5) {
       swiping = true; el.classList.add("nf-swiping"); el.setPointerCapture(e.pointerId);
     }
     if (swiping) { dx = Math.min(0, mx); el.style.transform = `translateX(${dx}px)`; }
@@ -691,7 +745,7 @@ function addPostGestures(el, post, blog, source) {
 }
 
 function dismiss(posts, source, label = null) {
-  posts = posts.filter((p) => !p.read && !isPending(p.id));
+  posts = posts.filter((p) => !isRead(p) && !isPending(p.id));
   if (!posts.length) return;
   const key = `${Date.now()}-${Math.random()}`;
   const item = { posts, source, timer: setTimeout(() => commitDismiss(key), UNDO_MS) };
@@ -729,11 +783,7 @@ function rerender() {
   const scroll = document.querySelector(".nf-panel .nf-scroll");
   const data = state.data[state.mode];
   if (!scroll || !data) return;
-  const keep = scroll.scrollTop;
-  fill(scroll, renderColumn(viewName(), data));
-  scroll.scrollTop = keep;
-  ensureDigestPage(true);
-  markSelected();
+  draw(scroll, viewName(), data);
 }
 
 function truncate(text, n) {
