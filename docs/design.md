@@ -2,7 +2,7 @@
 
 Status: **the Nextflux overlay is built (O1–O4); suggestions (M4) are next** ·
 updated 2026-12-17. Each decision is recorded in
-`docs/decisions/` (001–029), and the process is in `000-process-and-scope.md`. Where this spec and a
+`docs/decisions/` (001–030), and the process is in `000-process-and-scope.md`. Where this spec and a
 decision record disagree, the later decision wins; please fix the spec.
 
 niceflux adds a calmer way of browsing to [Nextflux](https://github.com/electh/nextflux), the
@@ -44,7 +44,7 @@ argues this is the core design failure:
 | Suggestions | niceflux suggests, you approve. Nothing moves without a tap. | 006 |
 | Dismissing | In niceflux's lists: a right-click / long-press menu in Nextflux's style, plus swipe on a phone, with Undo. | 029 |
 | A feed's page | Nextflux's feed view, with a niceflux strip: the layer and the reading record. | 023 |
-| Setup and Curate | A niceflux settings window in Nextflux's Settings style: Feeds, Setup, Account. Opens itself on first run. | 020, 027 |
+| Setup and Curate | A niceflux settings window in Nextflux's Settings style: Feeds (sortable), Setup, Account. Opens itself on first run. | 020, 027, 030 |
 | Post history | Miniflux keeps posts for 180 days (`CLEANUP_ARCHIVE_READ_DAYS=180`). | 013 |
 | Stack | Python (FastAPI, psycopg, plain SQL), plain JavaScript with no build step, one container. | 014 |
 | Sign-in | Borrowed from Nextflux's stored account, checked with Miniflux; niceflux's own form as a fallback. | 015, 026 |
@@ -160,8 +160,10 @@ No unread counts. ↻ sync in the header (019).
 Weeks newest first (This week, still filling up; Last week; then by date, back 180 days), each with
 its categories and post counts. One digest per Miniflux category per week, Sunday to Saturday in your
 Miniflux profile's timezone, covering every feed in the category except Stream, Paused and hidden
-feeds. A category opens its digest, grouped by blog, in the same column. Opening a post from a digest
-records the source, for the Background → Following trigger.
+feeds. **A category opens its digest as a page** (030): on desktop in the reader pane, beside the list
+of digests, and on a phone in place of the list. The page groups stories by blog, each with its
+title, reading time, age, a short preview and an image. Opening a post from a digest records the
+source, for the Background → Following trigger.
 
 ### 4.4 Stream (004, 017)
 
@@ -200,7 +202,8 @@ Opened by the ⚙ on niceflux's sidebar item (on a phone, from Home's header). S
 Settings; a full-screen sheet on a phone.
 
 - **Feeds:** every feed with its category, last post, posts in 30 days, reading squares, layer menu,
-  and unsubscribe (with a confirm). Filters by layer. Hidden feeds greyed.
+  and unsubscribe (with a confirm). Filters by layer. Sorts by name (default), most frequent or most
+  read, either way round (030). Hidden feeds greyed, always last.
 - **Setup:** "Propose layers again". **On first run the window opens here by itself:** niceflux
   proposes a layer for every feed from Miniflux's history (020): already paused → Paused; more than
   about 5 posts a day → Stream; last 3 read in a row, or 4 of the last 5 → Faves; at least 3 posts
