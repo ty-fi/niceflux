@@ -66,7 +66,8 @@ services:
     restart: "no"
 
   niceflux:
-    image: ghcr.io/ty-fi/niceflux:dev   # the prototype; :latest once it reaches main
+    image: ghcr.io/ty-fi/niceflux:latest
+    pull_policy: always             # check for a newer :latest on every `up` (and Synology's Build)
     depends_on:
       niceflux-db-init:
         condition: service_completed_successfully
