@@ -273,3 +273,21 @@ html:not(.nf-mode) .nf-nav { display: none; }
 .nf-hist-more:hover { color: var(--foreground); }
 .nf-hist-note { padding: 4px 8px; font-size: .75rem; color: var(--muted-foreground); }
 .nf-scroll.nf-no-bar { padding-bottom: 24px; }
+
+/* ---- Following lines that open (035) ---- */
+.nf-line-chev { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin: -3px -2px -3px 0;
+  border: 0; border-radius: 6px; background: none; color: var(--muted-foreground); cursor: pointer; opacity: 0; transition: transform .15s ease; }
+.nf-line:hover .nf-line-chev, .nf-line:focus-within .nf-line-chev, .nf-line.nf-open .nf-line-chev { opacity: 1; }
+.nf-line-chev:hover { background: var(--muted); color: var(--foreground); }
+.nf-line.nf-open .nf-line-chev { transform: rotate(180deg); }
+@media (hover: none) { .nf-line-chev { opacity: .6; } }
+.nf-line.nf-open { background: color-mix(in oklab, var(--popover) 70%, transparent); }
+.nf-line-posts { margin-top: 4px; }
+.nf-line-post { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 6px 8px 6px 26px; margin: 0 -8px; border-radius: .5rem;
+  font-size: .8125rem; cursor: pointer; }
+.nf-line-post:hover, .nf-line-post.nf-selected { background: color-mix(in oklab, var(--muted) 80%, transparent); }
+.nf-line-post-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nf-line-post.nf-read .nf-line-post-title { color: var(--muted-foreground); }
+.nf-line-more { display: block; padding: 6px 0 2px 26px; border: 0; background: none; font: inherit; font-size: .8125rem; font-weight: 500;
+  color: var(--primary); cursor: pointer; }
+.nf-line-more:hover { text-decoration: underline; }

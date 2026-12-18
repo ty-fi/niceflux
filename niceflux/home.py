@@ -59,6 +59,7 @@ async def build_home(pool: AsyncConnectionPool, settings: Settings, user_id: int
             "fave": layers[feed["id"]] == "faves",
             "unread": any(p["status"] == "unread" for p in posts),
             "latest": _post(latest) if latest else None,
+            "recent": [_post(p) for p in posts],  # newest first, shown when the line is opened (035)
         })
 
     faves.sort(key=lambda b: b["latest_at"], reverse=True)

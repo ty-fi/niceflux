@@ -34,6 +34,7 @@ const state = {
   lastOpenAt: 0,         // views fetched before this are fetched again when shown (031)
   kept: null,            // {post, blog}: the Faves post open in the reader keeps its card until you move on (031)
   history: { posts: [], more: false, loaded: false },  // the sidebar's History (034)
+  openLine: null,        // the Following line opened to show its blog's newest posts (035)
   paused: false,
   stripOpen: false,
   lastPath: location.pathname,
@@ -291,6 +292,7 @@ async function boot() {
 // ---------------------------------------------------------------- O2: sidebar item
 
 function setMode(mode) {
+  if (mode !== state.mode) state.openLine = null;  // an opened Following line isn't kept (035)
   state.mode = mode;
   if (mode) { sessionStorage.setItem(MODE_KEY, mode); sessionStorage.setItem(LAST_MODE_KEY, mode); }
   else sessionStorage.removeItem(MODE_KEY);
@@ -696,8 +698,9 @@ function card(post, blog) {
 
 function followingLine(blog) {
   const latest = blog.latest;
+  const open = state.openLine === blog.feed_id && latest;
   const el = h("div", {
-    class: `nf-line${blog.unread ? "" : " nf-faded"}${latest ? "" : " nf-quiet"}`,
+    class: `nf-line${blog.unread || open ? "" : " nf-faded"}${latest ? "" : " nf-quiet"}${open ? " nf-open" : ""}`,
     "data-nf-post": latest?.id, tabindex: latest ? 0 : null,
     onclick: () => latest && openPost({ ...latest, feed_id: blog.feed_id }, "home"),
     onkeydown: (e) => { if (e.key === "Enter" && latest) openPost({ ...latest, feed_id: blog.feed_id }, "home"); },
@@ -705,8 +708,20 @@ function followingLine(blog) {
     h("div", { class: "nf-line-top" },
       h("span", { class: "nf-line-name" }, h("span", { class: "nf-feed-icon flex items-center shrink-0 justify-center w-5 h-5 p-0.5 bg-white shadow-custom rounded-sm" }, icon("rss", "size-3")),
         blog.title, blog.fave ? h("span", { class: "nf-star", title: "Fave" }, "★") : null),
-      h("span", { class: "nf-line-age" }, latest ? shortAgo(latest.published_at) : "")),
-    h("div", { class: "nf-line-sub" }, latest ? latest.title : "nothing in 6 months"));
+      h("span", { class: "nf-line-age" }, latest ? shortAgo(latest.published_at) : ""),
+      // Opens the line to show the blog's newest posts (035). Shown on hover, or always on a phone.
+      latest ? h("button", {
+        class: "nf-line-chev", "aria-label": open ? `Close ${blog.title}` : `Show ${blog.title}'s newest posts`, "aria-expanded": String(!!open),
+        onclick: (e) => { e.stopPropagation(); state.openLine = open ? null : blog.feed_id; rerender(); },
+      }, icon("chevron", "size-3.5")) : null),
+    open ? null : h("div", { class: "nf-line-sub" }, latest ? latest.title : "nothing in 6 months"),
+    open ? h("div", { class: "nf-line-posts" },
+      (blog.recent || []).map((p) => h("div", {
+        class: `nf-line-post${isRead(p) ? " nf-read" : ""}`, "data-nf-post": p.id, tabindex: 0,
+        onclick: (e) => { e.stopPropagation(); openPost({ ...p, feed_id: blog.feed_id }, "home"); },
+        onkeydown: (e) => { if (e.key === "Enter") { e.stopPropagation(); openPost({ ...p, feed_id: blog.feed_id }, "home"); } },
+      }, h("span", { class: "nf-line-post-title" }, p.title || "(untitled)"), h("span", { class: "nf-line-age" }, shortAgo(p.published_at)))),
+      h("button", { class: "nf-line-more", onclick: (e) => { e.stopPropagation(); openFeed(blog.feed_id); } }, `More from ${blog.title} →`)) : null);
   el.addEventListener("contextmenu", (e) => {
     e.preventDefault();
     openMenu([{ label: "Open feed", run: () => openFeed(blog.feed_id) }], e.clientX, e.clientY);

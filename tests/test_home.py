@@ -59,6 +59,12 @@ def test_home_layout(miniflux, make_app):
     titles = [b["title"] for b in home["following"]]
     assert {"Background", "Stream", "Paused", "Hidden"}.isdisjoint(titles)
     assert home["following"][-1]["latest"] is None
+    assert home["following"][-1]["recent"] == []
+    # An opened line lists the blog's newest posts, newest first (035).
+    assert 1 <= len(home["following"][0]["recent"]) <= 3
+    assert [p["published_at"] for p in home["following"][0]["recent"]] == sorted(
+        (p["published_at"] for p in home["following"][0]["recent"]), reverse=True)
+    assert home["following"][0]["recent"][0] == home["following"][0]["latest"]
     assert home["needs_setup"] is False and home["synced_at"]
 
 
