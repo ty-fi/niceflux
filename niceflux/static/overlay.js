@@ -239,9 +239,13 @@ function tick() {
 
 function onRouteChange(from, to) {
   state.lastPath = to;
+  // Back to an entry a post was opened from: return to that niceflux view (see openPost), even if
+  // the address underneath is one of Nextflux's feed or category pages.
+  const openedFrom = history.state?.nfMode;
+  if (openedFrom && openedFrom !== state.mode) setMode(openedFrom);
+  else if (!openedFrom && state.mode && /^\/(feed|category)\//.test(to)) setMode(null);
   // Back in the list after reading: refresh niceflux's view (read state changed).
   if (state.mode && /\/article\//.test(from) && !/\/article\//.test(to)) loadView(true);
-  if (state.mode && /^\/(feed|category)\//.test(to)) setMode(null);
   markSelected();
 }
 
@@ -621,6 +625,8 @@ function postRow(post, source, showFeed) {
 
 function openPost(post, source) {
   api("/events", { method: "POST", body: { events: [{ kind: "open", entry_id: post.id, feed_id: post.feed_id, source }] } }).catch(() => {});
+  // Remember the niceflux view on the entry we're leaving, so Back returns to it.
+  if (state.mode) history.replaceState({ ...(history.state || {}), nfMode: state.mode }, "");
   navigate(`/article/${post.id}`);
   markSelected();
 }
