@@ -69,6 +69,30 @@ async def test_digest_weeks_run_sunday_to_saturday_in_the_users_timezone(pool, m
     assert await views.digest(pool, me, "America/Denver", 999, None, now=now) is None
 
 
+async def test_a_digest_is_read_once_opened_and_this_week_again_when_posts_arrive(pool, miniflux):
+    me = miniflux.user()
+    science = miniflux.category(me, "Science")
+    a = miniflux.feed(me, science, "Petri Notes")
+    await sync_feeds(pool, me)
+    utc = lambda *args: datetime(*args, tzinfo=timezone.utc)  # noqa: E731
+    now = utc(2026, 12, 16, 18)
+    miniflux.entry(me, a, published=utc(2026, 12, 15, 12))  # this week
+    miniflux.entry(me, a, published=utc(2026, 12, 8, 12))   # last week
+
+    def read_flags(data):
+        return [(w["label"], [c["read"] for c in w["categories"]]) for w in data["weeks"]]
+
+    assert read_flags(await views.digests(pool, me, None, now=now)) == [("This week", [False]), ("Last week", [False])]
+    await views.open_digest(pool, science, date(2026, 12, 13), now=now)
+    await views.open_digest(pool, science, date(2026, 12, 9), now=now)  # any day of the week
+    assert read_flags(await views.digests(pool, me, None, now=now)) == [("This week", [True]), ("Last week", [True])]
+
+    later = utc(2026, 12, 17, 9)
+    miniflux.entry(me, a, published=utc(2026, 12, 16, 20), created=later)                  # new this week
+    miniflux.entry(me, a, published=utc(2026, 12, 10, 12), created=later)                  # late, last week
+    assert read_flags(await views.digests(pool, me, None, now=later)) == [("This week", [False]), ("Last week", [True])]
+
+
 def test_digest_endpoints(miniflux, make_app):
     me = miniflux.user()
     cat = miniflux.category(me, "Science")
@@ -86,6 +110,9 @@ def test_digest_endpoints(miniflux, make_app):
     post = digest["blogs"][0]["posts"][0]
     assert "preview" in post and "image" in post  # drawn as a page of stories (030)
     assert client.get("/niceflux/api/digests/999").status_code == 404
+    assert weeks[0]["categories"][0]["read"] is False
+    assert client.post(f"/niceflux/api/digests/{cat}/opened?week={weeks[0]['week']}").status_code == 200
+    assert client.get("/niceflux/api/digests").json()["weeks"][0]["categories"][0]["read"] is True
 
 
 def test_feed_strip_counts_how_posts_were_read(miniflux, make_app):

@@ -594,11 +594,18 @@ function renderDigests(data) {
   return data.weeks.map((week) => [
     h("div", { class: "nf-sec" }, week.label === "This week" ? "This week · still filling up" : week.label),
     week.categories.map((c) => h("div", {
-      class: `nf-digest-row${state.mode === `digest:${c.category_id}:${week.week}` ? " nf-selected" : ""}`, tabindex: 0,
-      onclick: () => setMode(`digest:${c.category_id}:${week.week}`),
-      onkeydown: (e) => { if (e.key === "Enter") setMode(`digest:${c.category_id}:${week.week}`); },
-    }, h("span", {}, c.title), h("span", { class: "nf-muted" }, `${c.posts} post${c.posts === 1 ? "" : "s"} →`))),
+      class: `nf-digest-row${c.read ? " nf-read" : ""}${state.mode === `digest:${c.category_id}:${week.week}` ? " nf-selected" : ""}`, tabindex: 0,
+      onclick: () => openDigest(c, week.week),
+      onkeydown: (e) => { if (e.key === "Enter") openDigest(c, week.week); },
+    }, h("span", {}, c.title))),
   ]);
+}
+
+// No post counts in the list; a digest shows as read once opened (032).
+function openDigest(category, week) {
+  category.read = true;
+  api(`/digests/${category.category_id}/opened?week=${week}`, { method: "POST" }).catch(() => {});
+  setMode(`digest:${category.category_id}:${week}`);
 }
 
 // A digest as a page of stories, grouped by blog (030).

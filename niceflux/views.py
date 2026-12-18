@@ -97,15 +97,35 @@ async def digests(pool: AsyncConnectionPool, user_id: int, tz_name: str | None, 
     feeds, _ = await _visible_feeds(pool, user_id)
     ids = [f["id"] for f in feeds if f["layer"] in DIGEST_LAYERS]
     rows = await miniflux_db.digest_weeks(pool, user_id, ids, tz.key, now - timedelta(days=HISTORY_DAYS))
+    opens = await digest_opens(pool)
     weeks: dict[date, list[dict]] = {}
     for r in rows:
+        opened_at = opens.get((r["category_id"], r["week"]))
+        # Read once opened (032). This week is still filling up: a post fetched since makes it unread.
+        read = opened_at is not None and (r["week"] != this_week or opened_at >= r["newest"])
         weeks.setdefault(r["week"], []).append(
-            {"category_id": r["category_id"], "title": r["category_title"], "posts": r["posts"]})
+            {"category_id": r["category_id"], "title": r["category_title"], "posts": r["posts"], "read": read})
     return {"weeks": [
         {"week": sunday.isoformat(), "label": week_label(sunday, this_week),
          "categories": sorted(cats, key=lambda c: c["title"].lower())}
         for sunday, cats in sorted(weeks.items(), reverse=True)
     ]}
+
+
+async def digest_opens(pool: AsyncConnectionPool) -> dict[tuple[int, date], datetime]:
+    async with pool.connection() as conn:
+        cur = await conn.execute("SELECT category_id, week, opened_at FROM niceflux.digest_opens")
+        return {(r["category_id"], r["week"]): r["opened_at"] for r in await cur.fetchall()}
+
+
+async def open_digest(pool: AsyncConnectionPool, category_id: int, week: date, now: datetime | None = None) -> None:
+    """Record that a digest was opened, so the list shows it as read (032)."""
+    async with pool.connection() as conn:
+        await conn.execute(
+            "INSERT INTO niceflux.digest_opens (category_id, week, opened_at) VALUES (%s, %s, %s) "
+            "ON CONFLICT (category_id, week) DO UPDATE SET opened_at = EXCLUDED.opened_at",
+            (category_id, week_start(week), now or datetime.now(timezone.utc)),
+        )
 
 
 async def digest(pool: AsyncConnectionPool, user_id: int, tz_name: str | None, category_id: int,

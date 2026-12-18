@@ -133,13 +133,14 @@ async def reads_since(pool: AsyncConnectionPool, user_id: int, since: datetime, 
 
 async def digest_weeks(pool: AsyncConnectionPool, user_id: int, feed_ids: list[int], tz: str,
                        since: datetime) -> list[dict]:
-    """Post counts per (week, category). Weeks start on Sunday in `tz` (decision 018)."""
+    """Post counts per (week, category), and when Miniflux fetched the newest of them. Weeks start
+    on Sunday in `tz` (decision 018)."""
     if not feed_ids:
         return []
     return await _fetch(pool, """
         SELECT (date_trunc('week', (e.published_at AT TIME ZONE %s) + interval '1 day')
                 - interval '1 day')::date AS week,
-               f.category_id, c.title AS category_title, count(*) AS posts
+               f.category_id, c.title AS category_title, count(*) AS posts, max(e.created_at) AS newest
         FROM public.entries e
         JOIN public.feeds f ON f.id = e.feed_id
         JOIN public.categories c ON c.id = f.category_id

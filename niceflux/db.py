@@ -74,6 +74,14 @@ CREATE TABLE IF NOT EXISTS niceflux.sessions (
     expires_at  timestamptz NOT NULL
 );
 
+-- When each digest (a category's week) was last opened, so the list can show it as read (032).
+CREATE TABLE IF NOT EXISTS niceflux.digest_opens (
+    category_id  bigint NOT NULL,
+    week         date NOT NULL,
+    opened_at    timestamptz NOT NULL,
+    PRIMARY KEY (category_id, week)
+);
+
 CREATE TABLE IF NOT EXISTS niceflux.state (
     key    text PRIMARY KEY,
     value  text NOT NULL

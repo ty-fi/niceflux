@@ -364,6 +364,11 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
             raise HTTPException(404, "no such category")
         return body
 
+    @api.post("/digests/{category_id}/opened")
+    async def opened_digest(category_id: int, week: date, request: Request):
+        await views.open_digest(request.app.state.pool, category_id, week)
+        return {"ok": True}
+
     @api.get("/feeds/{feed_id}")
     async def get_feed(feed_id: int, request: Request):
         """One feed's layer and reading record: the feed strip (023) and the reader's chip (025)."""

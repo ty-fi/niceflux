@@ -63,6 +63,7 @@ html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item) {
 
 /* Digests and Stream rows. */
 .nf-digest-row { display: flex; justify-content: space-between; padding: 10px 8px; border-radius: .75rem; cursor: pointer; font-size: .9rem; }
+.nf-digest-row.nf-read { color: var(--muted-foreground); }
 .nf-digest-row:hover { background: color-mix(in oklab, var(--popover) 70%, transparent); }
 .nf-digest-head { padding: 8px 8px 0; }
 .nf-digest-title { font-weight: 600; font-size: 1rem; margin-top: 6px; }
