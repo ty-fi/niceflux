@@ -289,6 +289,7 @@ function setMode(mode) {
   else sessionStorage.removeItem(MODE_KEY);
   document.documentElement.classList.toggle("nf-mode", !!mode);
   renderPanel();
+  ensurePanel();  // the panel may not exist yet (entering niceflux); don't wait for the page to change
   updateSidebarActive();
 }
 
@@ -606,6 +607,8 @@ function openDigest(category, week) {
   category.read = true;
   api(`/digests/${category.category_id}/opened?week=${week}`, { method: "POST" }).catch(() => {});
   setMode(`digest:${category.category_id}:${week}`);
+  // The page is drawn where the reader is; a post left open there would hide it (030).
+  if (/\/article\//.test(location.pathname)) navigate("/");
 }
 
 // A digest as a page of stories, grouped by blog (030).

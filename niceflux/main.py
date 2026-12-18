@@ -457,6 +457,14 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
     @api.post("/events")
     async def events(body: Events, request: Request):
         stored = await signals.record_events(request.app.state.pool, [e.model_dump() for e in body.events])
+        # Nextflux marks a post read only when it's clicked in Nextflux's own list. Posts niceflux
+        # opens arrive by address, so niceflux marks them read itself (031).
+        opened = sorted({e.entry_id for e in body.events if e.kind == "open"})
+        if opened:
+            try:
+                await request.app.state.miniflux.mark_read(opened)
+            except Exception as exc:
+                log.warning("marking opened posts read failed: %s: %s", type(exc).__name__, exc)
         return {"stored": stored}
 
     @api.post("/sync")

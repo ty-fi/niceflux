@@ -1,3 +1,3 @@
 """niceflux: a calmer way to browse your Miniflux feeds."""
 
-__version__ = "0.2.4"
+__version__ = "0.2.5"

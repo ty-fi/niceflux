@@ -1,6 +1,6 @@
 [project]
 name = "niceflux"
-version = "0.2.4"
+version = "0.2.5"
 description = "A calmer way to browse your Miniflux feeds: layers instead of unread counts"
 requires-python = ">=3.11"
 license = { text = "MIT" }

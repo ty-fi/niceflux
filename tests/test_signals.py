@@ -47,7 +47,8 @@ def test_rating_set_change_and_clear(miniflux, make_app):
 
 
 def test_app_events_and_post_state(miniflux, make_app):
-    client = make_app(FakeMiniflux(miniflux.user()))
+    fake = FakeMiniflux(miniflux.user())
+    client = make_app(fake)
     sign_in(client)
 
     body = {"events": [
@@ -63,6 +64,8 @@ def test_app_events_and_post_state(miniflux, make_app):
                                 (3, "read_time", None, 3000), (4, "open", None, None)]
     state = miniflux.conn.execute("SELECT read_ms, opened_at IS NOT NULL FROM niceflux.post_state WHERE entry_id = 3").fetchone()
     assert state == (15000, True)
+    # Opened posts are marked read in Miniflux: Nextflux doesn't for posts niceflux opens (031).
+    assert ("PUT", "/v1/entries", {"entry_ids": [3, 4], "status": "read"}) in fake.writes()
 
 
 async def test_read_poller_logs_single_and_bulk_reads(pool, miniflux):
