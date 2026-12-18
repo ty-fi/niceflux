@@ -1,0 +1,201 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>10 Sidebar tabs and History</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; background: #d9d9d9; color: #111; padding: 28px; width: 2560px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .intro { color: #444; font-size: 14px; margin-bottom: 22px; max-width: 2400px; }
+  .row { display: flex; gap: 30px; align-items: flex-start; }
+  .cap { font-size: 13px; color: #555; font-weight: 600; margin: 0 0 6px 2px; }
+  .new { outline: 3px solid #e8590c; outline-offset: -3px; border-radius: 10px; }
+  .desk { position: relative; width: 1080px; height: 760px; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15); background: #f1f1f1; display: flex; }
+  .phone { position: relative; width: 390px; height: 760px; border-radius: 30px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15); background: #f1f1f1; }
+
+  /* sidebar */
+  .side { width: 256px; flex: none; height: 100%; display: flex; flex-direction: column; padding: 8px 8px 10px; }
+  .tabs { display: flex; gap: 2px; padding: 0 2px; border-bottom: 1px solid #dcdcdc; margin: 0 -8px 10px; padding-left: 10px; }
+  .tab { display: flex; align-items: center; gap: 6px; padding: 7px 12px 8px; font-size: 13.5px; color: #777; border-radius: 9px 9px 0 0; border: 1px solid transparent; border-bottom: none; margin-bottom: -1px; }
+  .tab.on { background: #f9f9f9; color: #111; font-weight: 600; border-color: #dcdcdc; }
+  .tab .gl { width: 14px; height: 14px; border: 1.6px solid currentColor; border-radius: 3px; display: inline-block; }
+  .tab .rs { width: 14px; height: 14px; border-radius: 0 0 0 14px; border-left: 2.2px solid currentColor; border-bottom: 2.2px solid currentColor; transform: rotate(180deg); display: inline-block; }
+  .gear { margin-left: auto; align-self: center; color: #888; font-size: 15px; padding: 0 6px 6px; }
+  .grp { color: #777; font-size: 12.5px; padding: 12px 8px 6px; display: flex; justify-content: space-between; }
+  .it { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; font-size: 14.5px; }
+  .it.on { background: #e2e2e2; font-weight: 600; }
+  .it i { width: 16px; height: 16px; border: 1.6px solid #555; border-radius: 4px; display: inline-block; }
+  .it .n { margin-left: auto; color: #999; font-size: 12.5px; font-weight: 400; }
+  .it.chev::before { content: "›"; color: #999; margin-right: 2px; }
+  .hist { overflow: hidden; flex: 1; }
+  .h { padding: 6px 8px; border-radius: 8px; }
+  .h b { display: block; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h small { color: #888; font-size: 11.5px; }
+  .more { color: #888; font-size: 12.5px; padding: 6px 8px; }
+  .acct { display: flex; gap: 10px; align-items: center; padding: 8px; border-top: 1px solid #e3e3e3; margin-top: 6px; }
+  .av { width: 30px; height: 30px; border-radius: 50%; background: #e2e2e2; display: grid; place-items: center; font-size: 12px; color: #555; }
+  .acct small { display: block; color: #888; font-size: 11.5px; }
+
+  /* article column */
+  .colm { width: 334px; flex: none; height: 100%; border-left: 1px solid #e6e6e6; overflow: hidden; position: relative; }
+  .head { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e3e3e3; }
+  .head .pi { width: 20px; height: 18px; border: 1.8px solid #555; border-radius: 4px; }
+  .head b { display: block; font-size: 14.5px; } .head small { color: #888; font-size: 12.5px; } .head .sp { flex: 1; } .head .sy { color: #777; }
+  .sec { color: #888; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 14px 16px 6px; }
+  .card { margin: 0 8px; padding: 8px; border-radius: 12px; }
+  .card .src { color: #777; font-weight: 700; font-size: 12px; display: flex; justify-content: space-between; }
+  .card .src span { font-weight: 400; }
+  .card h3 { font-size: 15.5px; margin: 3px 0; }
+  .card p { color: #777; font-size: 13px; }
+  .line { padding: 8px 16px; }
+  .line .t { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; }
+  .line .t span { color: #999; font-weight: 400; font-size: 12.5px; }
+  .line .s { color: #777; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .faded { opacity: .5; }
+  .bar { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); background: #fff; border-radius: 999px; padding: 4px; display: flex; gap: 2px; box-shadow: 0 2px 8px rgba(0,0,0,.12); font-size: 12.5px; }
+  .bar span { padding: 5px 12px; border-radius: 999px; color: #555; } .bar .on { background: #2563eb; color: #fff; }
+  .gone { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); border: 2px dashed #e8590c; color: #e8590c; border-radius: 999px; padding: 6px 14px; font-size: 12px; background: #fff8; white-space: nowrap; }
+  .nxitem { padding: 9px 12px; border-bottom: 1px solid #eaeaea; }
+  .nxitem b { display: block; font-size: 14px; } .nxitem small { color: #888; font-size: 12px; }
+
+  .reader { flex: 1; margin: 8px; background: #fff; border-radius: 12px; display: grid; place-items: center; color: #999; }
+  .reader.art { display: block; padding: 40px 56px; color: #111; }
+  .reader.art small { color: #888; } .reader.art h2 { font-size: 26px; margin: 6px 0 14px; }
+  .reader.art p { color: #444; line-height: 1.6; margin-bottom: 12px; font-size: 15px; }
+
+  .notes { margin-top: 26px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; max-width: 2400px; }
+  .note { background: #fff; border-radius: 10px; padding: 14px 16px; font-size: 13.5px; color: #333; }
+  .note b { display: block; margin-bottom: 4px; }
+  .note li { margin: 3px 0 3px 18px; }
+
+  /* phone */
+  .ph-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.25); }
+  .ph-drawer { position: absolute; left: 0; top: 0; bottom: 0; width: 300px; background: #f1f1f1; padding: 44px 8px 10px; display: flex; flex-direction: column; }
+  .ph-under { position: absolute; inset: 0; padding-top: 44px; }
+</style></head><body>
+<h1>10 · Sidebar: niceflux and Nextflux as tabs, with History</h1>
+<p class="intro">The niceflux item at the top of Nextflux's sidebar becomes two tabs, like a browser's: <b>niceflux</b> and <b>Nextflux</b>. On the niceflux tab the sidebar lists niceflux's views (Home · Digests · Stream), then a collapsible <b>History</b> of the posts you've read, newest first. On the Nextflux tab, Nextflux's own sidebar is back, unchanged. Orange outlines mark what's new.</p>
+
+<div class="row">
+  <!-- A: niceflux tab -->
+  <div>
+    <div class="cap">Desktop · niceflux tab, History open</div>
+    <div class="desk">
+      <div class="side">
+        <div class="tabs new">
+          <div class="tab on"><span class="gl"></span>niceflux</div>
+          <div class="tab"><span class="rs"></span>Nextflux</div>
+          <span class="gear" title="niceflux settings">⚙</span>
+        </div>
+        <div class="new" style="padding:2px 0">
+          <div class="it on"><i></i>Home</div>
+          <div class="it"><i></i>Digests</div>
+          <div class="it"><i></i>Stream</div>
+        </div>
+        <div class="new hist" style="margin-top:8px">
+          <div class="grp"><span>History ▾</span></div>
+          <div class="h"><b>Why the sourdough starter is sulking</b><small>Sawdust · 12 min ago</small></div>
+          <div class="h"><b>Notes on a cold-weather comet</b><small>Orbit Weekly · 1 h ago</small></div>
+          <div class="h"><b>Petri dishes for the very patient</b><small>Petri Notes · 3 h ago</small></div>
+          <div class="h"><b>The almanac's December tables</b><small>Pell's Almanac · yesterday</small></div>
+          <div class="h"><b>A better jig for dovetails</b><small>Sawdust · yesterday</small></div>
+          <div class="h"><b>Counting moths at the porch light</b><small>Petri Notes · 2 days ago</small></div>
+          <div class="h"><b>Why telescopes fog up</b><small>Orbit Weekly · 3 days ago</small></div>
+          <div class="more">Show more</div>
+        </div>
+        <div class="acct"><span class="av">A</span><div>admin<small>miniflux.example.com</small></div></div>
+      </div>
+      <div class="colm">
+        <div class="head"><span class="pi"></span><div><b>Home</b><small>niceflux</small></div><span class="sp"></span><span class="sy">↻</span></div>
+        <div class="sec">Faves</div>
+        <div class="card"><div class="src">Petri Notes <span>a day</span></div><h3>Agar, gelatin and the great substitution</h3><p>I ran out of agar on a Sunday, which is how this started…</p></div>
+        <div class="card"><div class="src">Sawdust <span>2 days</span></div><h3>Glue-ups without clamps</h3><p>Rope, wedges and a lot of patience will hold more than…</p></div>
+        <div class="sec">Following</div>
+        <div class="line"><div class="t">Orbit Weekly <span>4h</span></div><div class="s">A quiet month for meteors</div></div>
+        <div class="line"><div class="t">Pell's Almanac ★ <span>1d</span></div><div class="s">The almanac's December tables</div></div>
+        <div class="line faded"><div class="t">Field Notes <span>6d</span></div><div class="s">Lichen, again</div></div>
+        <div class="gone">floating bar removed: the sidebar switches views</div>
+      </div>
+      <div class="reader">No articles selected</div>
+    </div>
+  </div>
+
+  <!-- B: Nextflux tab -->
+  <div>
+    <div class="cap">Desktop · Nextflux tab: Nextflux's sidebar, unchanged</div>
+    <div class="desk">
+      <div class="side">
+        <div class="tabs new">
+          <div class="tab"><span class="gl"></span>niceflux</div>
+          <div class="tab on"><span class="rs"></span>Nextflux</div>
+          <span class="gear">⚙</span>
+        </div>
+        <div class="grp">Articles</div>
+        <div class="it on">All <span class="n">32</span></div>
+        <div class="grp">Feeds</div>
+        <div class="it chev">Making <span class="n">16</span></div>
+        <div class="it chev">Science <span class="n">16</span></div>
+        <div style="flex:1"></div>
+        <div class="acct"><span class="av">A</span><div>admin<small>miniflux.example.com</small></div></div>
+      </div>
+      <div class="colm">
+        <div class="head"><span class="pi"></span><div><b>All</b><small>32 unread items</small></div><span class="sp"></span></div>
+        <div class="nxitem"><b>Agar, gelatin and the great substitution</b><small>Petri Notes · a day</small></div>
+        <div class="nxitem"><b>Glue-ups without clamps</b><small>Sawdust · 2 days</small></div>
+        <div class="nxitem"><b>A quiet month for meteors</b><small>Orbit Weekly · 4 hours</small></div>
+        <div class="nxitem"><b>Lichen, again</b><small>Field Notes · 6 days</small></div>
+        <div class="bar"><span>★ Starred</span><span>● Unread</span><span class="on">All</span></div>
+      </div>
+      <div class="reader">No articles selected</div>
+    </div>
+  </div>
+
+  <!-- C: phone -->
+  <div>
+    <div class="cap">Phone · drawer open on the niceflux tab</div>
+    <div class="phone">
+      <div class="ph-under">
+        <div class="head"><span class="pi"></span><div><b>Home</b><small>niceflux</small></div><span class="sp"></span></div>
+        <div class="sec">Faves</div>
+        <div class="card"><div class="src">Petri Notes <span>a day</span></div><h3>Agar, gelatin and the great substitution</h3></div>
+      </div>
+      <div class="ph-scrim"></div>
+      <div class="ph-drawer">
+        <div class="tabs new">
+          <div class="tab on"><span class="gl"></span>niceflux</div>
+          <div class="tab"><span class="rs"></span>Nextflux</div>
+          <span class="gear">⚙</span>
+        </div>
+        <div class="it on"><i></i>Home</div>
+        <div class="it"><i></i>Digests</div>
+        <div class="it"><i></i>Stream</div>
+        <div class="hist new" style="margin-top:8px">
+          <div class="grp"><span>History ▾</span></div>
+          <div class="h"><b>Why the sourdough starter is sulking</b><small>Sawdust · 12 min ago</small></div>
+          <div class="h"><b>Notes on a cold-weather comet</b><small>Orbit Weekly · 1 h ago</small></div>
+          <div class="h"><b>Petri dishes for the very patient</b><small>Petri Notes · 3 h ago</small></div>
+          <div class="h"><b>The almanac's December tables</b><small>Pell's Almanac · yesterday</small></div>
+          <div class="more">Show more</div>
+        </div>
+        <div class="acct"><span class="av">A</span><div>admin<small>miniflux.example.com</small></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <div class="note"><b>Tabs</b><ul>
+    <li>Two tabs replace the single "niceflux" item. The tab you're on is remembered.</li>
+    <li>niceflux's settings (⚙) sit at the end of the tab row, on both tabs.</li>
+    <li>"niceflux · off" (028) still turns the overlay off; the tabs go with it.</li>
+  </ul></div>
+  <div class="note"><b>Views</b><ul>
+    <li>Home · Digests · Stream move from the floating bar into the sidebar, styled like Nextflux's own items.</li>
+    <li>The floating bar goes; Nextflux's own bar (Starred · Unread · All) stays on its tab.</li>
+    <li>On a phone, switching views means opening the drawer.</li>
+  </ul></div>
+  <div class="note"><b>History</b><ul>
+    <li>Posts you read one at a time, anywhere in Miniflux, newest first: not bulk "mark all as read" or dismisses (007).</li>
+    <li>Title, blog and when. Clicking one opens it in the reader.</li>
+    <li>The last 20, then "Show more". Open or closed is remembered.</li>
+  </ul></div>
+</div>
+</body></html>
