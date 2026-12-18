@@ -230,6 +230,7 @@ function tick() {
   if (off) return;
   if (location.pathname !== state.lastPath) onRouteChange(state.lastPath, location.pathname);
   ensurePanel();
+  ensureDigestPage();
   if (state.signedIn) {
     ensureReaderControls();
     ensureStrip();
@@ -399,13 +400,14 @@ async function loadView(refresh) {
     else if (view === "digest") {
       const [, cat, week] = mode.split(":");
       data = await api(`/digests/${cat}${week ? `?week=${week}` : ""}`);
+      if (refresh || !state.data.digests) state.data.digests = await api("/digests");
     }
     state.data[mode] = data;
     if (state.mode !== mode) return;
-    const render = { home: renderHome, digests: renderDigests, digest: renderDigest, stream: renderStream }[view];
     const keep = scroll.scrollTop;
-    fill(scroll, render(data));
+    fill(scroll, renderColumn(view, data));
     scroll.scrollTop = keep;
+    ensureDigestPage(true);
     markSelected();
   } catch (e) {
     if (e instanceof SignedOut) { renderSignIn(scroll); return; }
@@ -524,30 +526,73 @@ function followingLine(blog) {
 
 // ---- Digests and Stream (024)
 
+// What the column shows for each view. A digest on desktop keeps the list of digests in the column,
+// with the open one highlighted, and draws the digest itself as a page in the reader pane (030).
+function renderColumn(view, data) {
+  if (view === "digest") return isPhone() ? digestPage(data, true) : renderDigests(state.data.digests || { weeks: [] });
+  return { home: renderHome, digests: renderDigests, stream: renderStream }[view](data);
+}
+
 function renderDigests(data) {
   if (!data.weeks.length) return h("div", { class: "nf-empty" }, "No digests yet.");
   return data.weeks.map((week) => [
     h("div", { class: "nf-sec" }, week.label === "This week" ? "This week · still filling up" : week.label),
     week.categories.map((c) => h("div", {
-      class: "nf-digest-row", tabindex: 0,
+      class: `nf-digest-row${state.mode === `digest:${c.category_id}:${week.week}` ? " nf-selected" : ""}`, tabindex: 0,
       onclick: () => setMode(`digest:${c.category_id}:${week.week}`),
       onkeydown: (e) => { if (e.key === "Enter") setMode(`digest:${c.category_id}:${week.week}`); },
     }, h("span", {}, c.title), h("span", { class: "nf-muted" }, `${c.posts} post${c.posts === 1 ? "" : "s"} →`))),
   ]);
 }
 
-function renderDigest(data) {
+// A digest as a page of stories, grouped by blog (030).
+function digestPage(data, inColumn) {
   const blogs = data.blogs.map((b) => ({ ...b, posts: b.posts.filter((p) => !isPending(p.id)) })).filter((b) => b.posts.length);
-  return [
-    h("div", { class: "nf-digest-head" },
-      h("button", { class: "nf-back", onclick: () => setMode("digests") }, icon("back"), "Digests"),
-      h("div", { class: "nf-digest-title" }, data.category),
-      h("div", { class: "nf-muted" }, `${data.label} · ${data.range}${data.partial ? " · still filling up" : ""}`)),
-    blogs.length ? blogs.map((b) => [
-      h("div", { class: "nf-sec" }, b.title),
-      b.posts.map((p) => postRow({ ...p, feed_title: b.title }, "digest", false)),
-    ]) : h("div", { class: "nf-empty" }, "Nothing in this digest."),
-  ];
+  const count = blogs.reduce((n, b) => n + b.posts.length, 0);
+  return h("article", { class: `nf-page${inColumn ? " nf-page-in-column" : ""}` },
+    inColumn ? h("button", { class: "nf-back", onclick: () => setMode("digests") }, icon("back"), "Digests") : null,
+    h("div", { class: "nf-page-kicker" }, `${data.label} · ${data.range}${data.partial ? " · still filling up" : ""}`),
+    h("h1", { class: "nf-page-title" }, data.category),
+    h("div", { class: "nf-page-sub" }, count ? `${count} post${count === 1 ? "" : "s"} from ${blogs.length} blog${blogs.length === 1 ? "" : "s"}` : ""),
+    blogs.length ? blogs.map((b) => h("section", { class: "nf-page-blog" },
+      h("h2", { class: "nf-page-blog-title" },
+        h("span", { class: "nf-feed-icon flex items-center shrink-0 justify-center w-5 h-5 p-0.5 bg-white shadow-custom rounded-sm" }, icon("rss", "size-3")),
+        h("span", { role: "link", tabindex: 0, onclick: () => openFeed(b.feed_id) }, b.title)),
+      b.posts.map((p) => story({ ...p, feed_title: b.title })))) : h("p", { class: "nf-empty" }, "Nothing in this digest."));
+}
+
+function story(post) {
+  const el = h("div", {
+    class: `nf-story${post.read ? " nf-read" : ""}`, "data-nf-post": post.id, tabindex: 0,
+    onclick: () => openPost(post, "digest"),
+    onkeydown: (e) => { if (e.key === "Enter") openPost(post, "digest"); },
+  },
+    h("div", { class: "nf-story-text" },
+      h("h3", { class: "nf-story-title" }, post.title || "(untitled)"),
+      h("div", { class: "nf-story-meta" }, [post.reading_time ? `${post.reading_time} min` : "", ago(post.published_at)].filter(Boolean).join(" · ")),
+      post.preview ? h("p", { class: "nf-story-preview" }, post.preview) : null),
+    post.image ? h("img", { class: "nf-story-image", src: post.image, alt: "", loading: "lazy", onerror: (e) => e.target.remove() }) : null);
+  addPostGestures(el, post, null, "digest");
+  return el;
+}
+
+// On desktop, the open digest is a page in Nextflux's reader pane, until a story is opened there.
+function ensureDigestPage(redraw = false) {
+  const reader = document.querySelector("#reader");
+  let page = reader?.querySelector(":scope > .nf-digest-page");
+  const data = state.mode?.startsWith("digest:") ? state.data[state.mode] : null;
+  const show = data && !isPhone() && !/\/article\//.test(location.pathname);
+  if (!show) { page?.remove(); return; }
+  if (page && page.dataset.mode === state.mode && !redraw) return;
+  if (!page) {
+    if (getComputedStyle(reader).position === "static") reader.style.position = "relative";
+    page = h("div", { class: "nf-digest-page" });
+    reader.append(page);
+  }
+  page.dataset.mode = state.mode;
+  const keep = page.scrollTop;
+  fill(page, digestPage(data, false));
+  page.scrollTop = page.dataset.mode === state.mode ? keep : 0;
 }
 
 function renderStream(data) {
@@ -678,10 +723,10 @@ function rerender() {
   const scroll = document.querySelector(".nf-panel .nf-scroll");
   const data = state.data[state.mode];
   if (!scroll || !data) return;
-  const render = { home: renderHome, digests: renderDigests, digest: renderDigest, stream: renderStream }[viewName()];
   const keep = scroll.scrollTop;
-  fill(scroll, render(data));
+  fill(scroll, renderColumn(viewName(), data));
   scroll.scrollTop = keep;
+  ensureDigestPage(true);
   markSelected();
 }
 
@@ -909,7 +954,23 @@ async function sectionFeeds(body) {
   try { data = await api("/curate"); } catch (e) { fill(body, h("h2", {}, "Feeds"), h("p", {}, e.message)); return; }
   const order = ["faves", "following", "stream", "background", "paused"];
   let filter = "all";
+  // Sorting (030): by name (A–Z first), by how often a feed posts, or by how much of it you read.
+  const SORTS = {
+    name: { label: "Name", first: "asc", key: (f) => f.title.toLowerCase() },
+    frequent: { label: "Most frequent", first: "desc", key: (f) => f.posts_30d },
+    read: { label: "Most read", first: "desc", key: (f) => (f.recent ? f.recent_read / f.recent : -1) + f.recent_read / 1000 },
+  };
+  let sort = "name";
+  let direction = "asc";
   const list = h("div", { class: "nf-win-list" });
+  const directionButton = h("button", {
+    class: "nf-sort-dir", title: "Reverse the order", "aria-label": "Reverse the order",
+    onclick: () => { direction = direction === "asc" ? "desc" : "asc"; drawList(); },
+  });
+  const sortSelect = h("select", {
+    class: "nf-sort", "aria-label": "Sort feeds",
+    onchange: (e) => { sort = e.target.value; direction = SORTS[sort].first; drawList(); },
+  }, Object.entries(SORTS).map(([id, s]) => h("option", { value: id, selected: id === sort }, s.label)));
   const counts = Object.fromEntries(order.map((l) => [l, data.feeds.filter((f) => f.layer === l && !f.hidden).length]));
   const filters = h("div", { class: "nf-filters" },
     [["all", `All ${data.feeds.length}`], ...order.map((l) => [l, `${LAYER_NAMES[l]} ${counts[l]}`])].map(([id, label]) =>
@@ -921,7 +982,15 @@ async function sectionFeeds(body) {
   const drawList = () => {
     const feeds = data.feeds
       .filter((f) => filter === "all" || (f.layer === filter && !f.hidden))
-      .sort((a, b) => (a.hidden - b.hidden) || order.indexOf(a.layer) - order.indexOf(b.layer) || a.title.localeCompare(b.title));
+      .sort((a, b) => {
+        if (a.hidden !== b.hidden) return a.hidden - b.hidden;  // hidden feeds always last
+        const ka = SORTS[sort].key(a), kb = SORTS[sort].key(b);
+        const cmp = typeof ka === "string" ? ka.localeCompare(kb) : ka - kb;
+        return (direction === "asc" ? cmp : -cmp) || a.title.localeCompare(b.title);
+      });
+    directionButton.textContent = sort === "name"
+      ? (direction === "asc" ? "A → Z" : "Z → A")
+      : (direction === "desc" ? "Highest first" : "Lowest first");
     fill(list, feeds.map((f) => {
       const facts = [f.category, f.last_post_at ? `last posted ${ago(f.last_post_at)} ago` : "no posts in 6 months",
         `${f.posts_30d} in 30 days`, f.recent ? `read ${f.recent_read} of last ${f.recent}` : null].filter(Boolean).join(" · ");
@@ -952,7 +1021,9 @@ async function sectionFeeds(body) {
     }));
   };
   drawList();
-  fill(body, h("h2", {}, "Feeds"), h("p", { class: "nf-muted" }, "Every feed in Miniflux, its layer, and how you've been reading it."), filters, list);
+  fill(body, h("h2", {}, "Feeds"), h("p", { class: "nf-muted" }, "Every feed in Miniflux, its layer, and how you've been reading it."),
+    h("div", { class: "nf-feeds-tools" }, filters, h("div", { class: "nf-sort-wrap" }, h("span", { class: "nf-muted" }, "Sort"), sortSelect, directionButton)),
+    list);
 }
 
 async function sectionSetup(body, { firstRun }) {

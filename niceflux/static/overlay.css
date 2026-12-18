@@ -207,3 +207,43 @@ html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item) {
   .nf-win-row { flex-wrap: wrap; }
   .nf-win-row .nf-win-what { flex-basis: 100%; }
 }
+
+/* ---- Feeds sorting (030) ---- */
+.nf-feeds-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.nf-feeds-tools .nf-filters { margin-bottom: 0; }
+.nf-sort-wrap { display: flex; align-items: center; gap: 6px; font-size: .75rem; }
+.nf-sort { border: 1px solid var(--border); border-radius: .6rem; padding: 3px 6px; background: var(--background); color: var(--foreground); font: inherit; font-size: .75rem; }
+.nf-sort-dir { border: 1px solid var(--border); border-radius: 9999px; padding: 3px 10px; background: none; color: var(--muted-foreground); font: inherit; font-size: .75rem; cursor: pointer; white-space: nowrap; }
+.nf-sort-dir:hover { color: var(--foreground); }
+
+/* ---- a digest as a page (030) ---- */
+.nf-digest-row.nf-selected { background: color-mix(in oklab, var(--popover) 70%, transparent); font-weight: 600; }
+.nf-digest-page {
+  position: absolute; inset: 8px; z-index: 20; overflow-y: auto; border-radius: .9rem;
+  background: var(--background); color: var(--foreground); font-family: var(--font-sans, inherit);
+}
+.nf-page { max-width: 65ch; margin: 0 auto; padding: 40px 24px 80px; }
+.nf-page.nf-page-in-column { padding: 8px 8px 40px; }
+.nf-page .nf-back { margin-bottom: 12px; }
+.nf-page-kicker { color: var(--muted-foreground); font-size: .8125rem; }
+.nf-page-title { font-size: 1.75rem; font-weight: 600; line-height: 1.2; margin: 4px 0 2px; }
+.nf-page-sub { color: var(--muted-foreground); font-size: .8125rem; opacity: .7; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+.nf-page-blog { padding: 22px 0 6px; border-bottom: 1px solid var(--border); }
+.nf-page-blog:last-child { border-bottom: 0; }
+.nf-page-blog-title { display: flex; align-items: center; gap: 8px; font-size: .8125rem; font-weight: 700; color: var(--muted-foreground);
+  text-transform: none; margin: 0 0 6px; }
+.nf-page-blog-title [role="link"] { cursor: pointer; }
+.nf-page-blog-title [role="link"]:hover { color: var(--foreground); }
+.nf-story { display: flex; gap: 16px; padding: 10px; margin: 0 -10px; border-radius: .75rem; cursor: pointer; touch-action: pan-y; transition: transform .15s ease; }
+.nf-story:hover { background: color-mix(in oklab, var(--popover) 60%, transparent); }
+.nf-story-text { flex: 1; min-width: 0; }
+.nf-story-title { font-size: 1.125rem; font-weight: 600; line-height: 1.3; margin: 0; }
+.nf-story-meta { color: var(--muted-foreground); font-size: .75rem; margin: 4px 0; }
+.nf-story-preview { color: var(--muted-foreground); font-size: .9rem; line-height: 1.5; margin: 0;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.nf-story-image { width: 112px; height: 80px; object-fit: cover; border-radius: .6rem; flex: none; background: var(--muted); }
+.nf-story.nf-read .nf-story-title, .nf-story.nf-read .nf-story-preview { opacity: .55; }
+.nf-page-in-column .nf-story-title { font-size: 1rem; }
+.nf-page-in-column .nf-story-image { width: 84px; height: 64px; }
+.nf-page-in-column .nf-page-title { font-size: 1.4rem; }
+@media (hover: none) { .nf-story { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } }
