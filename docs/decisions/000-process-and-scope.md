@@ -48,6 +48,13 @@ Every row of `design.md` §2 ("Decisions made") stands, **except Stack** (decide
 
 Raised mid-walkthrough, to pick up at the step named.
 
+- **Readeck's read-later queue in the overlay** (idea, 2026-12-18). Articles saved to Readeck to
+  read later, and still unread there, would show up inside Nextflux next to niceflux, probably as a
+  separate item in Nextflux's sidebar rather than inside niceflux's views. Questions for then: what
+  counts as "unread" in Readeck, whether opening one marks it read there, whether it opens in
+  Readeck's reader or Nextflux's, and whether it ever mixes with niceflux's layers and signals. Not
+  built yet.
+
 - **Talking about** (parked 2026-12-17). The optional page of linkflux's ranked links. linkflux isn't
   ready for it, so the Nextflux overlay doesn't include it.
 
