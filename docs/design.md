@@ -495,6 +495,8 @@ closely niceflux's pieces match Nextflux's look.
   repeated title words), and saved searches would lift matching posts into Faves. Open items: what a
   rule can do, how suggestions are found, reviewing rules that misfire, editing, and whether a rule
   is suggested before a ☹☹ demotion when the posts share a pattern (009).
+- **Readeck's read-later queue** (idea, 000): unread Readeck bookmarks in the overlay, likely as their
+  own sidebar item beside niceflux.
 - **Other ideas:** an offline rating queue, an Android share target to subscribe to a blog (writes to
   Miniflux, so decide then).
 
