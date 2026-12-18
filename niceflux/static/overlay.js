@@ -366,6 +366,7 @@ function ensurePanel() {
   if (!host || panel) return;
   const created = h("div", { class: "nf-panel" });
   created.style.background = panelBackground(host);
+  created.style.setProperty("--nf-bg", created.style.background);  // behind the digest page's sticky blog names (033)
   host.append(created);
   renderPanel();
 }
@@ -633,11 +634,7 @@ function story(post) {
     onclick: () => openPost(post, "digest"),
     onkeydown: (e) => { if (e.key === "Enter") openPost(post, "digest"); },
   },
-    h("div", { class: "nf-story-text" },
-      h("h3", { class: "nf-story-title" }, post.title || "(untitled)"),
-      h("div", { class: "nf-story-meta" }, [post.reading_time ? `${post.reading_time} min` : "", ago(post.published_at)].filter(Boolean).join(" · ")),
-      post.preview ? h("p", { class: "nf-story-preview" }, post.preview) : null),
-    post.image ? h("img", { class: "nf-story-image", src: post.image, alt: "", loading: "lazy", onerror: (e) => e.target.remove() }) : null);
+    h("h3", { class: "nf-story-title" }, post.title || "(untitled)"));  // just the title (033)
   addPostGestures(el, post, null, "digest");
   return el;
 }

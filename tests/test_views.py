@@ -107,8 +107,6 @@ def test_digest_endpoints(miniflux, make_app):
     assert weeks[0]["label"] == "This week"
     digest = client.get(f"/niceflux/api/digests/{cat}?week={weeks[0]['week']}").json()
     assert digest["blogs"][0]["title"] == "Petri Notes"
-    post = digest["blogs"][0]["posts"][0]
-    assert "preview" in post and "image" in post  # drawn as a page of stories (030)
     assert client.get("/niceflux/api/digests/999").status_code == 404
     assert weeks[0]["categories"][0]["read"] is False
     assert client.post(f"/niceflux/api/digests/{cat}/opened?week={weeks[0]['week']}").status_code == 200

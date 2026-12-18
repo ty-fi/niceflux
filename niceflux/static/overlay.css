@@ -230,22 +230,19 @@ html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item) {
 .nf-page-kicker { color: var(--muted-foreground); font-size: .8125rem; }
 .nf-page-title { font-size: 1.75rem; font-weight: 600; line-height: 1.2; margin: 4px 0 2px; }
 .nf-page-sub { color: var(--muted-foreground); font-size: .8125rem; opacity: .7; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
-.nf-page-blog { padding: 22px 0 6px; border-bottom: 1px solid var(--border); }
+.nf-page-blog { padding: 8px 0 6px; border-bottom: 1px solid var(--border); }
 .nf-page-blog:last-child { border-bottom: 0; }
+/* Each blog's name stays at the top while you scroll through its stories (033). */
 .nf-page-blog-title { display: flex; align-items: center; gap: 8px; font-size: .8125rem; font-weight: 700; color: var(--muted-foreground);
-  text-transform: none; margin: 0 0 6px; }
+  text-transform: none; margin: 0; padding: 12px 0 6px; position: sticky; top: 0; z-index: 1; background: var(--nf-bg, var(--background)); }
 .nf-page-blog-title [role="link"] { cursor: pointer; }
 .nf-page-blog-title [role="link"]:hover { color: var(--foreground); }
-.nf-story { display: flex; gap: 16px; padding: 10px; margin: 0 -10px; border-radius: .75rem; cursor: pointer; touch-action: pan-y; transition: transform .15s ease; }
+.nf-story { display: block; padding: 8px 10px; margin: 0 -10px; border-radius: .75rem; cursor: pointer; touch-action: pan-y; transition: transform .15s ease; }
 .nf-story:hover { background: color-mix(in oklab, var(--popover) 60%, transparent); }
-.nf-story-text { flex: 1; min-width: 0; }
-.nf-story-title { font-size: 1.125rem; font-weight: 600; line-height: 1.3; margin: 0; }
-.nf-story-meta { color: var(--muted-foreground); font-size: .75rem; margin: 4px 0; }
-.nf-story-preview { color: var(--muted-foreground); font-size: .9rem; line-height: 1.5; margin: 0;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-.nf-story-image { width: 112px; height: 80px; object-fit: cover; border-radius: .6rem; flex: none; background: var(--muted); }
-.nf-story.nf-read .nf-story-title, .nf-story.nf-read .nf-story-preview { opacity: .55; }
+.nf-story-title { font-size: 1.0625rem; font-weight: 600; line-height: 1.35; margin: 0; }
+.nf-story.nf-read .nf-story-title { opacity: .55; }
 .nf-page-in-column .nf-story-title { font-size: 1rem; }
-.nf-page-in-column .nf-story-image { width: 84px; height: 64px; }
 .nf-page-in-column .nf-page-title { font-size: 1.4rem; }
+/* In the column the scroller has 4px of top padding; pin the name over it so nothing shows above. */
+.nf-page-in-column .nf-page-blog-title { top: -4px; }
 @media (hover: none) { .nf-story { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } }

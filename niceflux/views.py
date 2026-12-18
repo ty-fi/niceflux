@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 from collections import Counter
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -148,13 +147,6 @@ async def digest(pool: AsyncConnectionPool, user_id: int, tz_name: str | None, c
     for p in posts:  # newest first, so blogs come out by their newest post
         blog = blogs.setdefault(p["feed_id"], {"feed_id": p["feed_id"], "title": titles[p["feed_id"]], "posts": []})
         blog["posts"].append(post_json(p))
-    # A digest is drawn as a page of stories (030): add a text preview and an image to each.
-    cards = await miniflux_db.post_cards(pool, user_id, [p["id"] for b in blogs.values() for p in b["posts"]])
-    for blog in blogs.values():
-        for post in blog["posts"]:
-            extra = cards.get(post["id"], {})
-            post["preview"] = html.unescape(extra.get("preview") or "").strip()
-            post["image"] = extra.get("image")
     last_day = sunday + timedelta(days=6)
     return {
         "category_id": category_id, "category": category, "week": sunday.isoformat(),
