@@ -13,6 +13,9 @@ const NF = "/niceflux";
 const API = `${NF}/api`;
 const OFF_KEY = "niceflux:off";
 const MODE_KEY = "niceflux:mode";
+const LAST_MODE_KEY = "niceflux:last-mode";   // the niceflux view to return to from the Nextflux tab (034)
+const HISTORY_OPEN_KEY = "niceflux:history-open";
+const NAV = [["home", "Home", "home"], ["digests", "Digests", "digest"], ["stream", "Stream", "stream"]];
 const UNDO_MS = 5000;
 const LONG_PRESS_MS = 500;
 const SWIPE_DISMISS_PX = 90;
@@ -30,6 +33,7 @@ const state = {
   opened: new Map(),     // entry id -> when it was opened here; counts as read until a later fetch (031)
   lastOpenAt: 0,         // views fetched before this are fetched again when shown (031)
   kept: null,            // {post, blog}: the Faves post open in the reader keeps its card until you move on (031)
+  history: { posts: [], more: false, loaded: false },  // the sidebar's History (034)
   paused: false,
   stripOpen: false,
   lastPath: location.pathname,
@@ -253,7 +257,9 @@ function onRouteChange(from, to) {
   // Moving on from a post (to the next one, or back to the list): refresh niceflux's view, so read
   // posts leave Faves and their blogs take their place in Following (031).
   if (state.mode && /\/article\//.test(from)) loadView(true);
+  if (opened) refreshHistorySoon();
   markSelected();
+  renderSidebar();
 }
 
 async function boot() {
@@ -278,6 +284,7 @@ async function boot() {
       state.data.home = home;
       if (home.needs_setup) openSettings("setup", { firstRun: true });  // first run (027)
     } catch (e) { report(e); }
+    if (historyOpen()) loadHistory();
   }
 }
 
@@ -285,18 +292,21 @@ async function boot() {
 
 function setMode(mode) {
   state.mode = mode;
-  if (mode) sessionStorage.setItem(MODE_KEY, mode);
+  if (mode) { sessionStorage.setItem(MODE_KEY, mode); sessionStorage.setItem(LAST_MODE_KEY, mode); }
   else sessionStorage.removeItem(MODE_KEY);
   document.documentElement.classList.toggle("nf-mode", !!mode);
   renderPanel();
   ensurePanel();  // the panel may not exist yet (entering niceflux); don't wait for the page to change
   updateSidebarActive();
+  renderSidebar();
 }
 
 function ensureSidebarItem(off) {
   const scopes = [document.querySelector("#feeds"), ...document.querySelectorAll('[data-slot="sheet-content"]')];
   for (const scope of scopes) {
     if (!scope) continue;
+    if (!off) { scope.querySelector(".nf-group")?.remove(); ensureTabs(scope); continue; }
+    scope.querySelectorAll(".nf-tabs, .nf-nav").forEach((el) => el.remove());
     const existing = scope.querySelector(".nf-group");
     if (existing) {
       if (existing.dataset.off !== String(off)) existing.remove();
@@ -343,6 +353,127 @@ document.addEventListener("click", (e) => {
   if (target && !target.classList.contains("nf-item") && !target.closest(".nf-group")) setMode(null);
 }, true);
 
+// ---- the sidebar's tabs, niceflux's views and History (034)
+
+// Two tabs between Nextflux's sidebar header and its content: niceflux and Nextflux. On the niceflux
+// tab, niceflux's own group (views, then History) shows and Nextflux's groups are hidden (CSS).
+function ensureTabs(scope) {
+  const header = scope.querySelector('[data-sidebar="header"]');
+  const first = scope.querySelector('[data-sidebar="group"]:not(.nf-nav):not(.nf-group)');
+  const menu = first?.querySelector('[data-sidebar="menu"]');
+  const item = first?.querySelector('[data-sidebar="menu-item"]');
+  const button = first?.querySelector('[data-sidebar="menu-button"]');
+  if (!header || !first || !menu || !item || !button) return;
+  if (!scope.querySelector(".nf-tabs")) {
+    const tabs = h("div", { class: "nf-tabs", role: "tablist", "aria-label": "niceflux or Nextflux" });
+    header.after(tabs);
+    renderTabs(tabs);
+  }
+  if (!scope.querySelector(".nf-nav")) {
+    const nav = h("div", { class: `${first.className} nf-nav`, "data-sidebar": "group" });
+    Object.assign(nav.dataset, { menu: menu.className, item: item.className, button: button.className.replace(/\bnf-\S+/g, "") });
+    first.before(nav);
+    renderNav(nav);
+  }
+}
+
+function renderSidebar() {
+  document.querySelectorAll(".nf-tabs").forEach(renderTabs);
+  document.querySelectorAll(".nf-nav").forEach(renderNav);
+}
+
+function renderTabs(el) {
+  const on = !!state.mode;
+  fill(el,
+    h("button", {
+      class: "nf-stab", role: "tab", "aria-selected": String(on),
+      onclick: () => { if (!state.mode) setMode(sessionStorage.getItem(LAST_MODE_KEY) || "home"); },
+    }, icon("layers", "size-3.5"), "niceflux"),
+    h("button", {
+      class: "nf-stab", role: "tab", "aria-selected": String(!on),
+      onclick: () => { if (state.mode) setMode(null); },
+    }, icon("rss", "size-3.5"), "Nextflux"),
+    h("button", {
+      class: "nf-stab-gear", title: "niceflux settings", "aria-label": "niceflux settings",
+      onclick: () => { closeSheet(); openSettings("feeds"); },
+    }, icon("gear")));
+}
+
+function renderNav(nav) {
+  const view = state.mode ? viewName() : null;
+  const items = NAV.map(([mode, label, ic]) => h("li", { class: nav.dataset.item, "data-sidebar": "menu-item" },
+    h("a", {
+      role: "button", tabindex: 0, class: `${nav.dataset.button} nf-navitem`, "data-sidebar": "menu-button",
+      "data-active": String(view === mode || (mode === "digests" && view === "digest")),
+      onclick: (e) => { e.preventDefault(); setMode(mode); closeSheet(); },
+      onkeydown: (e) => { if (e.key === "Enter") { setMode(mode); closeSheet(); } },
+    }, icon(ic), h("span", {}, label))));
+  const open = historyOpen();
+  fill(nav,
+    h("ul", { class: nav.dataset.menu, "data-sidebar": "menu" }, items),
+    h("div", { class: "nf-hist" },
+      h("button", { class: "nf-hist-head", "aria-expanded": String(open), onclick: toggleHistory },
+        h("span", {}, "History"), icon("chevron", "nf-hist-chev")),
+      open ? historyList() : null));
+}
+
+function historyOpen() {
+  try { return localStorage.getItem(HISTORY_OPEN_KEY) !== "0"; } catch { return true; }
+}
+
+function toggleHistory() {
+  const open = !historyOpen();
+  try { localStorage.setItem(HISTORY_OPEN_KEY, open ? "1" : "0"); } catch { /* not remembered */ }
+  if (open && !state.history.loaded) loadHistory();
+  renderSidebar();
+}
+
+function historyList() {
+  const hist = state.history;
+  if (!hist.loaded) return h("div", { class: "nf-hist-note" }, "Loading…");
+  if (!hist.posts.length) return h("div", { class: "nf-hist-note" }, "Posts you read show up here.");
+  const openId = location.pathname.match(/\/article\/(\d+)/)?.[1];
+  return [
+    hist.posts.map((p) => h("a", {
+      class: `nf-hist-row${String(p.id) === openId ? " nf-selected" : ""}`, tabindex: 0,
+      onclick: () => { openPost(p, "history"); closeSheet(); },
+      onkeydown: (e) => { if (e.key === "Enter") { openPost(p, "history"); closeSheet(); } },
+    }, h("span", { class: "nf-hist-title" }, p.title || "(untitled)"),
+      h("span", { class: "nf-hist-meta" }, `${p.feed_title} · ${ago(p.read_at)}`))),
+    hist.more ? h("button", { class: "nf-hist-more", onclick: () => loadHistory(hist.posts.length) }, "Show more") : null,
+  ];
+}
+
+// The newest page, or the next one for "Show more". A refresh keeps however many were shown.
+async function loadHistory(offset = 0) {
+  if (!state.signedIn) return;
+  try {
+    if (offset) {
+      const page = await api(`/history?offset=${offset}`);
+      state.history = { posts: [...state.history.posts, ...page.posts], more: page.more, loaded: true };
+    } else {
+      const shown = Math.max(state.history.posts.length, 1);
+      let posts = [], more = true;
+      while (more && posts.length < shown) {
+        const page = await api(`/history?offset=${posts.length}`);
+        posts = [...posts, ...page.posts];
+        more = page.more;
+      }
+      state.history = { posts, more, loaded: true };
+    }
+  } catch (e) {
+    if (!(e instanceof SignedOut)) report(e);
+  }
+  renderSidebar();
+}
+
+let historyTimer = null;
+function refreshHistorySoon() {
+  if (!historyOpen() || !state.signedIn) return;
+  clearTimeout(historyTimer);
+  historyTimer = setTimeout(() => loadHistory(), 1500);  // after Miniflux has the read
+}
+
 function closeSheet() {
   const sheet = document.querySelector('[data-slot="sheet-content"]');
   if (sheet) document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -388,8 +519,9 @@ function renderPanel() {
     viewName() === "home" ? h("button", { class: "nf-btn", title: "Fetch new posts", "aria-label": "Sync", onclick: (e) => manualSync(e, subtitle) }, icon("sync")) : null,
     isPhone() ? h("button", { class: "nf-btn", "aria-label": "niceflux settings", onclick: () => openSettings("feeds") }, icon("gear")) : null,
   );
-  const scroll = h("div", { class: "nf-scroll" }, h("div", { class: "nf-loading" }, "Loading…"));
-  const bar = h("div", { class: "nf-bar-wrap" },
+  const scroll = h("div", { class: `nf-scroll${isPhone() ? "" : " nf-no-bar"}` }, h("div", { class: "nf-loading" }, "Loading…"));
+  // On desktop the sidebar switches views (034); the floating bar stays on a phone, where it's a drawer.
+  const bar = !isPhone() ? null : h("div", { class: "nf-bar-wrap" },
     h("div", { class: "liquid-glass relative inline-flex shrink-0 items-center rounded-full nf-bar", role: "tablist", "aria-label": "niceflux" },
       [["home", "Home", "home"], ["digests", "Digests", "digest"], ["stream", "Stream", "stream"]].map(([mode, label, ic]) =>
         h("button", {

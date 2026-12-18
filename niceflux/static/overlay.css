@@ -13,7 +13,7 @@
 .nf-item .nf-gear:hover { opacity: 1; background: var(--muted); }
 .nf-item.nf-off { opacity: .55; }
 /* While niceflux is showing, Nextflux's own highlighted item steps back. */
-html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item) {
+html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item):not(.nf-navitem) {
   background: transparent !important; font-weight: inherit !important;
 }
 
@@ -246,3 +246,30 @@ html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item) {
 /* In the column the scroller has 4px of top padding; pin the name over it so nothing shows above. */
 .nf-page-in-column .nf-page-blog-title { top: -4px; }
 @media (hover: none) { .nf-story { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } }
+
+/* ---- sidebar tabs and History (034) ---- */
+.nf-tabs { display: flex; align-items: flex-end; gap: 2px; padding: 4px 6px 0 10px; border-bottom: 1px solid var(--sidebar-border, var(--border)); }
+.nf-stab { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 7px; margin-bottom: -1px; font: inherit; font-size: .8125rem;
+  color: var(--muted-foreground); background: none; border: 1px solid transparent; border-bottom: 0; border-radius: .6rem .6rem 0 0; cursor: pointer; }
+.nf-stab:hover { color: var(--foreground); }
+.nf-stab[aria-selected="true"] { color: var(--foreground); font-weight: 600; background: var(--sidebar, var(--background)); border-color: var(--sidebar-border, var(--border)); }
+.nf-stab-gear { margin-left: auto; align-self: center; display: inline-flex; padding: 4px; border: 0; border-radius: 6px; background: none;
+  color: var(--muted-foreground); opacity: .7; cursor: pointer; }
+.nf-stab-gear:hover { opacity: 1; background: var(--sidebar-accent, var(--muted)); }
+html.nf-mode [data-sidebar="content"] [data-sidebar="group"]:not(.nf-nav) { display: none; }
+html:not(.nf-mode) .nf-nav { display: none; }
+.nf-navitem { cursor: pointer; }
+.nf-hist { display: flex; flex-direction: column; margin-top: 12px; }
+.nf-hist-head { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 6px 8px; border: 0; border-radius: .5rem;
+  background: none; font: inherit; font-size: .75rem; color: var(--muted-foreground); cursor: pointer; }
+.nf-hist-head:hover { color: var(--foreground); }
+.nf-hist-chev { width: 14px; height: 14px; transition: transform .15s ease; }
+.nf-hist-head[aria-expanded="false"] .nf-hist-chev { transform: rotate(-90deg); }
+.nf-hist-row { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: .6rem; cursor: pointer; color: inherit; text-decoration: none; }
+.nf-hist-row:hover, .nf-hist-row.nf-selected { background: var(--sidebar-accent, var(--muted)); }
+.nf-hist-title { font-size: .8125rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nf-hist-meta { font-size: .7rem; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nf-hist-more { padding: 6px 8px; border: 0; background: none; font: inherit; font-size: .75rem; color: var(--muted-foreground); text-align: left; cursor: pointer; }
+.nf-hist-more:hover { color: var(--foreground); }
+.nf-hist-note { padding: 4px 8px; font-size: .75rem; color: var(--muted-foreground); }
+.nf-scroll.nf-no-bar { padding-bottom: 24px; }

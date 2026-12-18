@@ -364,6 +364,11 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
             raise HTTPException(404, "no such category")
         return body
 
+    @api.get("/history")
+    async def get_history(request: Request, offset: int = 0):
+        uid = await ensure_synced(request)
+        return await views.history(request.app.state.pool, uid, max(0, offset))
+
     @api.post("/digests/{category_id}/opened")
     async def opened_digest(category_id: int, week: date, request: Request):
         await views.open_digest(request.app.state.pool, category_id, week)

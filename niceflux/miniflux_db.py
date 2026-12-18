@@ -111,6 +111,25 @@ async def read_history(pool: AsyncConnectionPool, user_id: int, bulk_min: int) -
     """, (bulk_min, user_id))
 
 
+async def recent_reads(pool: AsyncConnectionPool, user_id: int, feed_ids: list[int], bulk_min: int,
+                       since: datetime, skip_ids: list[int], limit: int, offset: int = 0) -> list[dict]:
+    """Posts read one at a time since `since`, newest read first: not bulk reads (007), and not the
+    posts in `skip_ids` (dismissed). Bulk is judged across all feeds, before narrowing to `feed_ids`."""
+    if not feed_ids:
+        return []
+    return await _fetch(pool, """
+        SELECT r.id, r.feed_id, r.title, r.changed_at
+        FROM (
+            SELECT id, feed_id, title, changed_at, count(*) OVER (PARTITION BY changed_at) AS n
+            FROM public.entries
+            WHERE user_id = %s AND status = 'read' AND changed_at >= %s
+        ) r
+        WHERE r.n < %s AND r.feed_id = ANY(%s::bigint[]) AND NOT (r.id = ANY(%s::bigint[]))
+        ORDER BY r.changed_at DESC, r.id DESC
+        LIMIT %s OFFSET %s
+    """, (user_id, since, bulk_min, list(feed_ids), list(skip_ids), limit, offset))
+
+
 async def post_counts(pool: AsyncConnectionPool, user_id: int, recent_since: datetime) -> list[dict]:
     """Per feed: how many posts Miniflux still has, and how many were published since `recent_since`."""
     return await _fetch(pool, """

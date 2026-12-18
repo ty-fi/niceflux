@@ -12,6 +12,7 @@ from . import miniflux_db
 from .config import Settings
 from .layers import feed_layers
 from .signals import post_states, read_kinds
+from .suggest import BULK_READ_MIN
 
 HISTORY_DAYS = 180        # what Miniflux keeps (decision 013)
 CURATE_RECENT_POSTS = 10  # "read N of the last 10"
@@ -154,6 +155,30 @@ async def digest(pool: AsyncConnectionPool, user_id: int, tz_name: str | None, c
         "range": f"{sunday.strftime('%b')} {sunday.day} – {last_day.strftime('%b')} {last_day.day}",
         "partial": sunday == this_week,
         "blogs": list(blogs.values()),
+    }
+
+
+# ---------------------------------------------------------------- History (034)
+
+HISTORY_PAGE = 20
+HISTORY_WINDOW_DAYS = 60
+
+
+async def history(pool: AsyncConnectionPool, user_id: int, offset: int = 0, now: datetime | None = None) -> dict:
+    """Posts you read one at a time, newest first, a page at a time: not bulk reads or dismisses."""
+    now = now or datetime.now(timezone.utc)
+    feeds, _ = await _visible_feeds(pool, user_id)
+    titles = {f["id"]: f["title"] for f in feeds}
+    async with pool.connection() as conn:
+        cur = await conn.execute("SELECT entry_id FROM niceflux.post_state WHERE dismissed_at IS NOT NULL")
+        dismissed = [r["entry_id"] for r in await cur.fetchall()]
+    rows = await miniflux_db.recent_reads(pool, user_id, list(titles), BULK_READ_MIN,
+                                          now - timedelta(days=HISTORY_WINDOW_DAYS), dismissed,
+                                          HISTORY_PAGE + 1, offset)
+    return {
+        "posts": [{"id": r["id"], "feed_id": r["feed_id"], "feed_title": titles[r["feed_id"]],
+                   "title": r["title"], "read_at": r["changed_at"].isoformat()} for r in rows[:HISTORY_PAGE]],
+        "more": len(rows) > HISTORY_PAGE,
     }
 
 

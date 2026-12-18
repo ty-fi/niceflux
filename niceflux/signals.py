@@ -11,7 +11,7 @@ from .miniflux_api import MinifluxClient
 from .suggest import BULK_READ_MIN
 
 CLIENT_EVENT_KINDS = ("open", "read_time", "open_original")
-SOURCES = ("home", "stream", "digest", "blog")
+SOURCES = ("home", "stream", "digest", "blog", "history")
 
 
 async def record_events(pool: AsyncConnectionPool, events: list[dict]) -> int:

@@ -155,3 +155,40 @@ def test_curate_numbers_and_unsubscribe(miniflux, make_app):
     gone = miniflux.conn.execute("SELECT gone_at IS NOT NULL FROM niceflux.feeds WHERE miniflux_feed_id = %s",
                                  (other,)).fetchone()
     assert gone == (True,)
+
+
+async def test_history_lists_one_at_a_time_reads_newest_first(pool, miniflux):
+    me = miniflux.user()
+    cat = miniflux.category(me)
+    a = miniflux.feed(me, cat, "Petri Notes")
+    hidden = miniflux.feed(me, miniflux.category(me, "Hidden", hidden=True), "Kept out")
+    await sync_feeds(pool, me)
+    first = miniflux.entry(me, a, title="read first", status="read", changed=ago(hours=5))
+    second = miniflux.entry(me, a, title="read second", status="read", changed=ago(hours=1))
+    miniflux.entry(me, a, title="unread")
+    bulk_at = ago(hours=2)
+    for i in range(3):
+        miniflux.entry(me, a, title=f"bulk {i}", status="read", changed=bulk_at)
+    dismissed = miniflux.entry(me, a, title="dismissed", status="read", changed=ago(hours=3))
+    miniflux.conn.execute("INSERT INTO niceflux.post_state (entry_id, feed_id, dismissed_at) VALUES (%s, %s, now())",
+                          (dismissed, a))
+    miniflux.entry(me, hidden, title="hidden feed", status="read", changed=ago(hours=1))
+    miniflux.entry(me, a, title="too old", status="read", changed=ago(days=90))
+
+    data = await views.history(pool, me)
+    assert [(p["id"], p["title"], p["feed_title"]) for p in data["posts"]] == [
+        (second, "read second", "Petri Notes"), (first, "read first", "Petri Notes")]
+    assert data["more"] is False
+
+
+async def test_history_pages(pool, miniflux):
+    me = miniflux.user()
+    a = miniflux.feed(me, miniflux.category(me), "A")
+    await sync_feeds(pool, me)
+    for i in range(views.HISTORY_PAGE + 3):
+        miniflux.entry(me, a, title=f"p{i}", status="read", changed=ago(minutes=i + 1))
+    page1 = await views.history(pool, me)
+    page2 = await views.history(pool, me, offset=views.HISTORY_PAGE)
+    assert len(page1["posts"]) == views.HISTORY_PAGE and page1["more"] is True
+    assert [p["title"] for p in page2["posts"]] == [f"p{i}" for i in range(views.HISTORY_PAGE, views.HISTORY_PAGE + 3)]
+    assert page2["more"] is False
