@@ -24,6 +24,37 @@ niceflux records what you read and skip, but doesn't suggest layer changes yet (
 standalone app is archived as release `v0.1.0`. See [docs/design.md](docs/design.md) for the spec and
 build plan (§6), and [docs/decisions/](docs/decisions/) for the decision log.
 
+## What it looks like
+
+Screenshots use invented feeds, in Nextflux's light theme. Everything outside the niceflux pieces is
+stock Nextflux.
+
+**Home, with a post open.** niceflux sits in Nextflux's sidebar; its Home shows Faves posts as
+Nextflux cards and Following as one line per blog. The floating bar switches Home, Digests and
+Stream. In the reader, 👍/☹ join Nextflux's toolbar and the feed's layer sits by its name.
+
+![niceflux's Home in Nextflux's article column, with a post open in Nextflux's reader](docs/screenshots/home-and-reader.png)
+
+**A weekly digest**, as a page beside the list of digests.
+
+![A Science digest for this week, drawn as a page of stories grouped by blog](docs/screenshots/digest.png)
+
+**The feed strip** on Nextflux's own feed view: the feed's layer, and how you've been reading it.
+
+![The feed strip above Nextflux's feed view, opened to show the layer control and a sentence about reading](docs/screenshots/feed-strip.png)
+
+**The settings window:** every feed, its layer and reading record, sortable; first-run setup and the
+off switch live here too.
+
+![niceflux's settings window listing feeds with their layers](docs/screenshots/settings-feeds.png)
+
+**On a phone.**
+
+<p>
+  <img src="docs/screenshots/phone-home.png" alt="niceflux's Home on a phone" width="300">
+  <img src="docs/screenshots/phone-reader.png" alt="A post in Nextflux's reader on a phone, with niceflux's controls" width="300">
+</p>
+
 ## Running it
 
 niceflux runs next to Miniflux and shares its Postgres, since it reads Miniflux's tables. See
