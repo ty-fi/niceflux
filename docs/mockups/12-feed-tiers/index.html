@@ -1,0 +1,162 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>12 Feed tiers</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; background: #d9d9d9; color: #111; padding: 28px; width: 1760px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .intro { color: #444; font-size: 14px; margin-bottom: 22px; max-width: 1680px; }
+  .row { display: flex; gap: 30px; align-items: flex-start; }
+  .cap { font-size: 13px; color: #555; font-weight: 600; margin: 0 0 6px 2px; }
+  .win { width: 1260px; height: 720px; background: #fff; border-radius: 18px; box-shadow: 0 4px 20px rgba(0,0,0,.18); display: flex; overflow: hidden; position: relative; }
+  .wside { width: 210px; background: #f1f1f1; padding: 18px 12px; }
+  .wside .brand { color: #666; font-size: 14px; padding: 0 8px 14px; }
+  .wside div.i { padding: 9px 12px; border-radius: 10px; font-size: 15px; }
+  .wside div.i.on { background: #e2e2e2; font-weight: 600; }
+  .wmain { flex: 1; padding: 22px 28px; position: relative; }
+  .wmain h2 { font-size: 21px; font-weight: 600; }
+  .sub { color: #666; font-size: 14px; margin: 4px 0 14px; }
+  .bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .seg { display: inline-flex; background: #f1f1f1; border-radius: 999px; padding: 3px; }
+  .seg span { padding: 5px 14px; border-radius: 999px; font-size: 13px; color: #555; }
+  .seg .on { background: #111; color: #fff; }
+  .hint { color: #888; font-size: 12.5px; margin-left: auto; }
+  .new { outline: 3px solid #e8590c; outline-offset: 3px; border-radius: 12px; }
+  .tier { display: flex; border: 1px solid #e6e6e6; border-radius: 12px; margin-bottom: 8px; min-height: 64px; background: #fafafa; }
+  .tier.drop { background: #eef4ff; border-color: #2563eb; border-style: dashed; }
+  .lab { width: 120px; flex: none; padding: 10px 12px; border-right: 1px solid #e6e6e6; display: flex; flex-direction: column; justify-content: center; }
+  .lab b { font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  .lab small { color: #888; font-size: 11.5px; margin-top: 2px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .tiles { flex: 1; padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; }
+  .tile { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px 6px 7px; background: #fff; border: 1px solid #e3e3e3; border-radius: 9px; font-size: 13px; font-weight: 500; box-shadow: 0 1px 1px rgba(0,0,0,.03); cursor: grab; }
+  .fav { width: 18px; height: 18px; border-radius: 4px; display: grid; place-items: center; color: #fff; font-size: 10px; font-weight: 700; flex: none; }
+  .tile .sq { display: inline-flex; gap: 2px; margin-left: 2px; }
+  .tile .sq i { width: 5px; height: 5px; border-radius: 1px; background: #d4d4d4; display: inline-block; }
+  .tile .sq i.r { background: #2563eb; }
+  .tile.hid { opacity: .45; }
+  .tile.ghost { opacity: .35; border-style: dashed; }
+  .tile.drag { position: absolute; transform: rotate(-3deg); box-shadow: 0 8px 20px rgba(0,0,0,.2); z-index: 5; cursor: grabbing; }
+  .empty { color: #aaa; font-size: 12.5px; padding: 12px 6px; }
+  .pop { position: absolute; background: #fff; border: 1px solid #e3e3e3; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 12px 14px; width: 260px; font-size: 12.5px; color: #444; z-index: 6; }
+  .pop b { font-size: 14px; color: #111; display: block; margin-bottom: 4px; }
+  .pop .a { color: #2563eb; margin-top: 8px; display: flex; gap: 14px; }
+  .phone { width: 390px; height: 760px; border-radius: 30px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15); background: #fff; padding: 52px 14px 14px; position: relative; }
+  .phone h2 { font-size: 19px; }
+  .phone .tier { flex-direction: column; min-height: 0; }
+  .phone .lab { width: auto; border-right: 0; border-bottom: 1px solid #e6e6e6; flex-direction: row; justify-content: space-between; align-items: center; padding: 8px 10px; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 24px rgba(0,0,0,.18); padding: 12px 16px 26px; }
+  .sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: #ddd; margin: 0 auto 12px; }
+  .sheet b { display: block; font-size: 15px; margin-bottom: 2px; }
+  .sheet small { color: #888; }
+  .sheet .opts { margin-top: 10px; }
+  .sheet .opts div { padding: 10px 4px; border-top: 1px solid #f0f0f0; font-size: 14.5px; display: flex; gap: 8px; align-items: center; }
+  .sheet .opts div.on { font-weight: 600; }
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.25); }
+  .notes { margin-top: 26px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; max-width: 1680px; }
+  .note { background: #fff; border-radius: 10px; padding: 14px 16px; font-size: 13.5px; color: #333; }
+  .note b { display: block; margin-bottom: 4px; }
+  .note li { margin: 3px 0 3px 18px; }
+</style></head><body>
+<h1>12 · Feeds as a tier list</h1>
+<p class="intro">The settings window's Feeds page gets a <b>Tiers</b> view: a row per layer, a small tile per feed, and you drag a tile to another row to move it. The current list stays as <b>List</b> (stats, sorting, unsubscribe). Shown mid-drag: <i>Moth Report</i> is being moved from Following to Faves.</p>
+<div class="row">
+  <div>
+    <div class="cap">Desktop · Tiers view, dragging a tile</div>
+    <div class="win">
+      <div class="wside"><div class="brand">◈ niceflux</div><div class="i on">Feeds</div><div class="i">Setup</div><div class="i">Account</div></div>
+      <div class="wmain">
+        <h2>Feeds</h2>
+        <div class="sub">Every feed in Miniflux and its layer. Drag a feed to another row to move it.</div>
+        <div class="bar"><span class="seg new"><span class="on">Tiers</span><span>List</span></span><span class="hint">Hover a feed for how you've been reading it</span></div>
+
+        <div class="tier drop new">
+          <div class="lab"><b><span class="dot" style="background:#2563eb"></span>Faves</b><small>Every post on Home</small></div>
+          <div class="tiles">
+            <span class="tile"><span class="fav" style="background:#7c3aed">P</span>Pell's Almanac<span class="sq"><i class="r"></i><i class="r"></i><i class="r"></i><i></i><i class="r"></i></span></span>
+            <span class="tile"><span class="fav" style="background:#0d9488">P</span>Petri Notes<span class="sq"><i class="r"></i><i class="r"></i><i></i><i class="r"></i><i class="r"></i></span></span>
+            <span class="tile ghost"><span class="fav" style="background:#b45309">M</span>Moth Report</span>
+          </div>
+        </div>
+        <div class="tier">
+          <div class="lab"><b><span class="dot" style="background:#16a34a"></span>Following</b><small>One line on Home</small></div>
+          <div class="tiles">
+            <span class="tile"><span class="fav" style="background:#475569">F</span>Field Notes<span class="sq"><i class="r"></i><i></i><i></i><i class="r"></i><i></i></span></span>
+            <span class="tile"><span class="fav" style="background:#be123c">H</span>Halfway Proof<span class="sq"><i class="r"></i><i class="r"></i><i></i><i></i><i></i></span></span>
+            <span class="tile"><span class="fav" style="background:#0369a1">O</span>Orbit Weekly<span class="sq"><i></i><i class="r"></i><i></i><i></i><i></i></span></span>
+            <span class="tile"><span class="fav" style="background:#4d7c0f">S</span>Sawdust<span class="sq"><i class="r"></i><i></i><i class="r"></i><i></i><i></i></span></span>
+            <span class="tile"><span class="fav" style="background:#9333ea">T</span>Tidepool Letters<span class="sq"><i></i><i></i><i></i><i></i><i></i></span></span>
+            <span class="tile hid" title="Hidden in Miniflux"><span class="fav" style="background:#999">Q</span>Quiet Blog · hidden</span>
+          </div>
+        </div>
+        <div class="tier">
+          <div class="lab"><b><span class="dot" style="background:#a3a3a3"></span>Background</b><small>Digests only</small></div>
+          <div class="tiles">
+            <span class="tile"><span class="fav" style="background:#64748b">L</span>Long Division<span class="sq"><i></i><i></i><i></i><i></i><i></i></span></span>
+            <span class="tile"><span class="fav" style="background:#ca8a04">S</span>Summary Only Weekly<span class="sq"><i></i><i></i><i></i><i></i><i></i></span></span>
+            <span class="tile"><span class="fav" style="background:#0f766e">O</span>Old Fave<span class="sq"><i></i><i class="r"></i><i></i><i></i><i></i></span></span>
+          </div>
+        </div>
+        <div class="tier">
+          <div class="lab"><b><span class="dot" style="background:#f59e0b"></span>Stream</b><small>Busy feeds, by day</small></div>
+          <div class="tiles">
+            <span class="tile"><span class="fav" style="background:#dc2626">W</span>Wire Desk<span class="sq"><i></i><i></i><i></i><i></i><i></i></span></span>
+          </div>
+        </div>
+        <div class="tier">
+          <div class="lab"><b><span class="dot" style="background:#e5e5e5;border:1px solid #bbb"></span>Paused</b><small>Not fetched in Miniflux</small></div>
+          <div class="tiles"><span class="empty">Drop a feed here to pause it in Miniflux (asks first)</span></div>
+        </div>
+
+        <span class="tile drag" style="left:372px; top:150px"><span class="fav" style="background:#b45309">M</span>Moth Report<span class="sq"><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i></i></span></span>
+
+        <div class="pop" style="left:560px; top:300px">
+          <b>Orbit Weekly</b>
+          Science · last posted 4 hours ago · 12 in 30 days<br>You read 1 of its last 10 posts, one at a time.
+          <div class="a"><span>Open feed</span><span>Unsubscribe…</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <div class="cap">Phone · tap a tile to move it (drag is fiddly in a sheet)</div>
+    <div class="phone">
+      <h2>Feeds</h2>
+      <div class="sub" style="margin-bottom:10px">Tap a feed to move it.</div>
+      <div class="tier"><div class="lab"><b><span class="dot" style="background:#2563eb"></span>Faves</b><small>2</small></div>
+        <div class="tiles"><span class="tile"><span class="fav" style="background:#7c3aed">P</span>Pell's Almanac</span><span class="tile"><span class="fav" style="background:#0d9488">P</span>Petri Notes</span></div></div>
+      <div class="tier"><div class="lab"><b><span class="dot" style="background:#16a34a"></span>Following</b><small>6</small></div>
+        <div class="tiles"><span class="tile"><span class="fav" style="background:#475569">F</span>Field Notes</span><span class="tile"><span class="fav" style="background:#be123c">H</span>Halfway Proof</span><span class="tile"><span class="fav" style="background:#b45309">M</span>Moth Report</span><span class="tile"><span class="fav" style="background:#0369a1">O</span>Orbit Weekly</span><span class="tile"><span class="fav" style="background:#4d7c0f">S</span>Sawdust</span></div></div>
+      <div class="scrim"></div>
+      <div class="sheet new">
+        <div class="grab"></div>
+        <b>Moth Report</b><small>Making · read 4 of last 5 · 3 in 30 days</small>
+        <div class="opts">
+          <div><span class="dot" style="background:#2563eb"></span>Faves</div>
+          <div class="on"><span class="dot" style="background:#16a34a"></span>Following ✓</div>
+          <div><span class="dot" style="background:#a3a3a3"></span>Background</div>
+          <div><span class="dot" style="background:#f59e0b"></span>Stream</div>
+          <div><span class="dot" style="background:#e5e5e5;border:1px solid #bbb"></span>Pause in Miniflux…</div>
+          <div style="color:#2563eb">Open feed</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes">
+  <div class="note"><b>Tiers</b><ul>
+    <li>One row per layer, in Home's order: Faves, Following, Background, Stream, then Paused.</li>
+    <li>Tiles sorted by name within a row. Feeds hidden in Miniflux sit greyed in their row.</li>
+    <li>Tiers is the default view; List keeps stats, sorting and unsubscribe.</li>
+  </ul></div>
+  <div class="note"><b>Tiles</b><ul>
+    <li>The feed's icon (its favicon from Miniflux, or a letter) and name.</li>
+    <li>Five squares: its last 5 posts, blue where you read them one at a time (as in the feed strip, 023).</li>
+    <li>Hover (or focus) for stats, Open feed and Unsubscribe.</li>
+  </ul></div>
+  <div class="note"><b>Moving</b><ul>
+    <li>Drag to another row; the row lights up while you're over it. The move saves at once, with an Undo toast.</li>
+    <li>Dropping on Paused asks first, then pauses the feed in Miniflux (as today).</li>
+    <li>Keyboard: focus a tile, ↑/↓ moves it a row. On a phone, tapping a tile opens a sheet with the layers.</li>
+  </ul></div>
+</div>
+</body></html>
