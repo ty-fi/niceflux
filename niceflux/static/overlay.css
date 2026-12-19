@@ -65,9 +65,6 @@ html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item):not(
 .nf-star { color: var(--muted-foreground); font-size: .75rem; }
 
 /* Digests and Stream rows. */
-.nf-digest-row { display: flex; justify-content: space-between; padding: 10px 8px; border-radius: .75rem; cursor: pointer; font-size: .9rem; }
-.nf-digest-row.nf-read { color: var(--muted-foreground); }
-.nf-digest-row:hover { background: color-mix(in oklab, var(--popover) 70%, transparent); }
 .nf-digest-head { padding: 8px 8px 0; }
 .nf-digest-title { font-weight: 600; font-size: 1rem; margin-top: 6px; }
 .nf-digest-head .nf-muted { font-size: .75rem; }
@@ -222,7 +219,6 @@ html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item):not(
 .nf-sort-dir:hover { color: var(--foreground); }
 
 /* ---- a digest as a page (030) ---- */
-.nf-digest-row.nf-selected { background: color-mix(in oklab, var(--popover) 70%, transparent); font-weight: 600; }
 .nf-digest-page {
   position: absolute; inset: 8px; z-index: 20; overflow-y: auto; border-radius: .9rem;
   background: var(--background); color: var(--foreground); font-family: var(--font-sans, inherit);

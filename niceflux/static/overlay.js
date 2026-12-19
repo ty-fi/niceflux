@@ -38,6 +38,8 @@ const state = {
   kept: null,            // {post, blog}: the Faves post open in the reader keeps its card until you move on (031)
   history: { posts: [], more: false, loaded: false },  // the sidebar's History (034)
   openLine: null,        // the Following line opened to show its blog's newest posts (035)
+  openDigestCat: null,   // the Digests row opened to its recent weeks (039)
+  digestMore: false,     // ...and whether "See more" was pressed
   readeck: false,        // Readeck is set up: show its view (038)
   paused: false,
   stripOpen: false,
@@ -301,6 +303,7 @@ async function boot() {
 
 function setMode(mode) {
   if (mode !== state.mode) state.openLine = null;  // an opened Following line isn't kept (035)
+  if (!(mode === "digests" || mode?.startsWith("digest:"))) { state.openDigestCat = null; state.digestMore = false; }  // kept within Digests (039)
   state.mode = mode;
   if (mode) { sessionStorage.setItem(MODE_KEY, mode); sessionStorage.setItem(LAST_MODE_KEY, mode); }
   else sessionStorage.removeItem(MODE_KEY);
@@ -800,16 +803,65 @@ function renderColumn(view, data) {
   return { home: renderHome, digests: renderDigests, stream: renderStream, readeck: renderReadeck }[view](data);
 }
 
+// One row per category (039): click for its newest digest, ⌄ for its recent weeks.
+const DIGEST_WEEKS_SHOWN = 3;
+const DIGEST_WEEKS_MORE = 9;
+
 function renderDigests(data) {
   if (!data.weeks.length) return h("div", { class: "nf-empty" }, "No digests yet.");
-  return data.weeks.map((week) => [
-    h("div", { class: "nf-sec" }, week.label === "This week" ? "This week · still filling up" : week.label),
-    week.categories.map((c) => h("div", {
-      class: `nf-digest-row${c.read ? " nf-read" : ""}${state.mode === `digest:${c.category_id}:${week.week}` ? " nf-selected" : ""}`, tabindex: 0,
-      onclick: () => openDigest(c, week.week),
-      onkeydown: (e) => { if (e.key === "Enter") openDigest(c, week.week); },
-    }, h("span", {}, c.title))),
-  ]);
+  const cats = new Map();
+  for (const week of data.weeks) {      // newest week first
+    for (const c of week.categories) {
+      Object.assign(c, { week: week.week, label: week.label });
+      if (!cats.has(c.category_id)) cats.set(c.category_id, { id: c.category_id, title: c.title, weeks: [] });
+      cats.get(c.category_id).weeks.push(c);
+    }
+  }
+  return [...cats.values()].sort((a, b) => a.title.localeCompare(b.title)).map(digestCategory);
+}
+
+function digestCategory(cat) {
+  const newest = cat.weeks[0];
+  const open = state.openDigestCat === cat.id;
+  const toggle = (e) => {
+    e.stopPropagation();
+    state.openDigestCat = open ? null : cat.id;
+    state.digestMore = false;
+    rerender();
+  };
+  const weekLabel = (w) => w.label === "This week" ? "This week · still filling up" : w.label;
+  return h("div", {
+    class: `nf-line nf-dcat${newest.read && !open ? " nf-faded" : ""}${open ? " nf-open" : ""}`, tabindex: 0,
+    onclick: () => openDigest(newest, newest.week),
+    onkeydown: (e) => { if (e.key === "Enter" && e.target === e.currentTarget) openDigest(newest, newest.week); },
+  },
+    h("div", { class: "nf-line-top" },
+      h("span", { class: "nf-line-name" }, h("span", { class: "nf-line-title" }, cat.title),
+        h("span", { class: "nf-line-age" }, `· ${newest.label}`)),
+      h("button", {
+        class: "nf-line-chev", "aria-expanded": String(open),
+        "aria-label": open ? `Close ${cat.title}` : `Show ${cat.title}'s recent weeks`, onclick: toggle,
+      }, icon("chevron", "size-3.5"))),
+    open ? h("div", { class: "nf-line-posts" },
+      cat.weeks.slice(0, state.digestMore ? DIGEST_WEEKS_MORE : DIGEST_WEEKS_SHOWN).map((w) => h("div", {
+        class: `nf-line-post${w.read ? " nf-read" : ""}${state.mode === `digest:${cat.id}:${w.week}` ? " nf-selected" : ""}`, tabindex: 0,
+        onclick: (e) => { e.stopPropagation(); openDigest(w, w.week); },
+        onkeydown: (e) => { if (e.key === "Enter") { e.stopPropagation(); openDigest(w, w.week); } },
+      }, h("span", { class: "nf-line-post-title" }, weekLabel(w)), h("span", { class: "nf-line-age" }, weekRange(w.week)))),
+      !state.digestMore && cat.weeks.length > DIGEST_WEEKS_SHOWN
+        ? h("button", { class: "nf-line-more", onclick: (e) => { e.stopPropagation(); state.digestMore = true; rerender(); } }, "See more")
+        : null) : null);
+}
+
+// "Dec 13–19", or "Nov 29–Dec 5" across a month, for the week starting on `sunday` (YYYY-MM-DD).
+function weekRange(sunday) {
+  const start = new Date(`${sunday}T00:00:00`);
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  const month = (d) => d.toLocaleString("en", { month: "short" });
+  return month(start) === month(end)
+    ? `${month(start)} ${start.getDate()}–${end.getDate()}`
+    : `${month(start)} ${start.getDate()}–${month(end)} ${end.getDate()}`;
 }
 
 // No post counts in the list; a digest shows as read once opened (032).
