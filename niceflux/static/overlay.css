@@ -242,6 +242,13 @@ html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item):not(
 .nf-story-thumb { flex: none; width: 72px; height: 48px; object-fit: cover; border-radius: .5rem; background: var(--muted); }  /* 037 */
 .nf-page-in-column .nf-story-thumb { width: 60px; height: 40px; }
 .nf-story.nf-read .nf-story-title { opacity: .55; }
+.nf-story-body { flex: 1; min-width: 0; }  /* 040 */
+.nf-story.nf-open { align-items: flex-start; background: color-mix(in oklab, var(--popover) 60%, transparent); }
+.nf-story-dek { margin: 6px 0 0; font-size: .9rem; line-height: 1.45; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.nf-story-meta { display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: .78rem; color: var(--muted-foreground); }
+.nf-story-read { all: unset; cursor: pointer; font-size: .8125rem; font-weight: 600; color: var(--primary); }
+.nf-story-read:hover { text-decoration: underline; }
+.nf-story-read:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
 .nf-page-in-column .nf-story-title { font-size: 1rem; }
 .nf-page-in-column .nf-page-title { font-size: 1.4rem; }
 /* In the column the scroller has 4px of top padding; pin the name over it so nothing shows above. */

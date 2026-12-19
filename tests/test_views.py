@@ -108,6 +108,7 @@ def test_digest_endpoints(miniflux, make_app):
     digest = client.get(f"/niceflux/api/digests/{cat}?week={weeks[0]['week']}").json()
     assert digest["blogs"][0]["title"] == "Petri Notes"
     assert "image" in digest["blogs"][0]["posts"][0]  # a thumbnail, when the post has one (037)
+    assert "preview" in digest["blogs"][0]["posts"][0]  # the start of its text (040)
     assert client.get("/niceflux/api/digests/999").status_code == 404
     assert weeks[0]["categories"][0]["read"] is False
     assert client.post(f"/niceflux/api/digests/{cat}/opened?week={weeks[0]['week']}").status_code == 200
@@ -212,3 +213,11 @@ def test_feed_icons_come_from_miniflux_and_are_cached(miniflux, make_app):
     assert client.get(f"/niceflux/api/feeds/{bare}/icon").status_code == 404
     client.get(f"/niceflux/api/feeds/{feed}/icon")
     assert sum(1 for c in fake.calls if c[1] == f"/v1/feeds/{feed}/icon") == 1  # cached
+
+
+def test_dek_ends_on_a_whole_word():
+    from niceflux.views import dek
+    assert dek(None) == ""
+    assert dek("  Fish &amp; chips,   tonight ") == "Fish & chips, tonight"
+    cut = ("word " * 60)[:300]
+    assert dek(cut).endswith("word…") and len(dek(cut)) < 300

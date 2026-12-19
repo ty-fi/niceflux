@@ -40,6 +40,7 @@ const state = {
   openLine: null,        // the Following line opened to show its blog's newest posts (035)
   openDigestCat: null,   // the Digests row opened to its recent weeks (039)
   digestMore: false,     // ...and whether "See more" was pressed
+  openStory: null,       // the digest story opened to its preview (040)
   readeck: false,        // Readeck is set up: show its view (038)
   paused: false,
   stripOpen: false,
@@ -889,16 +890,45 @@ function digestPage(data, inColumn) {
       b.posts.map((p) => story({ ...p, feed_title: b.title })))) : h("p", { class: "nf-empty" }, "Nothing in this digest."));
 }
 
+// A story is its title (033) and thumbnail (037). The first click opens it in place to the start of
+// the post; a second click, or Read, opens it in the reader (040).
 function story(post) {
+  const open = state.openStory === post.id;
   const el = h("div", {
-    class: `nf-story${isRead(post) ? " nf-read" : ""}`, "data-nf-post": post.id, tabindex: 0,
-    onclick: () => openPost(post, "digest"),
-    onkeydown: (e) => { if (e.key === "Enter") openPost(post, "digest"); },
+    class: `nf-story${isRead(post) ? " nf-read" : ""}${open ? " nf-open" : ""}`, "data-nf-post": post.id, tabindex: 0,
+    "aria-expanded": String(open),
+    onclick: () => toggleStory(el, post),
+    onkeydown: (e) => { if (e.key === "Enter" && e.target === e.currentTarget) toggleStory(el, post); },
   },
-    h("h3", { class: "nf-story-title" }, post.title || "(untitled)"),  // the title (033)
+    h("div", { class: "nf-story-body" },
+      h("h3", { class: "nf-story-title" }, post.title || "(untitled)"),
+      open ? storyPreview(post) : null),
     post.image ? h("img", { class: "nf-story-thumb", src: post.image, alt: "", loading: "lazy", onerror: (e) => e.target.remove() }) : null);  // 037
   addPostGestures(el, post, null, "digest");
   return el;
+}
+
+function toggleStory(el, post) {
+  if (state.openStory === post.id) return openPost(post, "digest");
+  for (const other of el.closest(".nf-page")?.querySelectorAll(".nf-story.nf-open") || []) {
+    other.classList.remove("nf-open");
+    other.setAttribute("aria-expanded", "false");
+    other.querySelector(".nf-story-preview")?.remove();
+  }
+  state.openStory = post.id;
+  el.classList.add("nf-open");
+  el.setAttribute("aria-expanded", "true");
+  el.querySelector(".nf-story-body").append(storyPreview(post));
+}
+
+function storyPreview(post) {
+  const age = ago(post.published_at);
+  return h("div", { class: "nf-story-preview" },
+    post.preview ? h("p", { class: "nf-story-dek" }, post.preview) : null,
+    h("div", { class: "nf-story-meta" },
+      h("button", { class: "nf-story-read", onclick: (e) => { e.stopPropagation(); openPost(post, "digest"); } }, "Read →"),
+      h("span", {}, [post.reading_time ? `${post.reading_time} min` : null,
+        age ? (age === "just now" ? age : `${age} ago`) : null].filter(Boolean).join(" · "))));
 }
 
 // On desktop, the open digest is a page in Nextflux's reader pane, until a story is opened there.

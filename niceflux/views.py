@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from collections import Counter
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -148,11 +149,13 @@ async def digest(pool: AsyncConnectionPool, user_id: int, tz_name: str | None, c
     for p in posts:  # newest first, so blogs come out by their newest post
         blog = blogs.setdefault(p["feed_id"], {"feed_id": p["feed_id"], "title": titles[p["feed_id"]], "posts": []})
         blog["posts"].append(post_json(p))
-    # A thumbnail per story (037): the post's first https image, as on Home's Faves cards.
+    # A thumbnail per story (037) and the start of its text (040), as on Home's Faves cards.
     cards = await miniflux_db.post_cards(pool, user_id, [p["id"] for b in blogs.values() for p in b["posts"]])
     for blog in blogs.values():
         for post in blog["posts"]:
-            post["image"] = cards.get(post["id"], {}).get("image")
+            card = cards.get(post["id"], {})
+            post["image"] = card.get("image")
+            post["preview"] = dek(card.get("preview"))
     last_day = sunday + timedelta(days=6)
     return {
         "category_id": category_id, "category": category, "week": sunday.isoformat(),
@@ -161,6 +164,17 @@ async def digest(pool: AsyncConnectionPool, user_id: int, tz_name: str | None, c
         "partial": sunday == this_week,
         "blogs": list(blogs.values()),
     }
+
+
+def dek(preview: str | None, cut_at: int = 300) -> str:
+    """The start of a post's text (040). `post_cards` sends its first `cut_at` characters with tags
+    stripped; decode entities, and if it was cut, end on a whole word with an ellipsis."""
+    raw = preview or ""
+    text = " ".join(html.unescape(raw).split())
+    if len(raw) < cut_at:
+        return text
+    head, _, _ = text.rpartition(" ")
+    return (head if len(head) > cut_at * 2 // 3 else text).rstrip(" ,;:.—-") + "…"
 
 
 # ---------------------------------------------------------------- History (034)
