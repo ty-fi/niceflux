@@ -1,0 +1,82 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>15 Digests by category</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; background: #d9d9d9; color: #111; padding: 28px; width: 1180px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .intro { color: #444; font-size: 14px; margin-bottom: 22px; }
+  .row { display: flex; gap: 40px; align-items: flex-start; }
+  .opt { width: 520px; }
+  .olabel { font-weight: 700; font-size: 17px; margin-bottom: 4px; }
+  .osub { color: #444; font-size: 13.5px; margin-bottom: 12px; min-height: 38px; }
+  .colm { width: 334px; background: #f1f1f1; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.15); overflow: hidden; padding-bottom: 14px; }
+  .head { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e3e3e3; }
+  .head .pi { width: 20px; height: 18px; border: 1.8px solid #555; border-radius: 4px; }
+  .head b { display: block; font-size: 14.5px; } .head small { color: #888; font-size: 12.5px; }
+  .sec { color: #888; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 14px 16px 6px; }
+  .cat { margin: 2px 8px; padding: 9px 8px; border-radius: 12px; }
+  .cat .t { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+  .cat .t .age { color: #999; font-weight: 400; font-size: 12.5px; }
+  .chev { margin-left: auto; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; color: #777; font-size: 12px; }
+  .chev.hot { background: #e2e2e2; color: #111; }
+  .faded { opacity: .55; }
+  .open { background: #e8e8e8; }
+  .wk { display: flex; justify-content: space-between; padding: 6px 8px 6px 14px; margin: 0 -8px; border-radius: 8px; font-size: 13.5px; }
+  .wk span { color: #999; font-size: 12px; }
+  .wk.read { color: #999; }
+  .wk.sel { background: #dcdcdc; font-weight: 600; }
+  .more { padding: 6px 0 2px 14px; color: #2563eb; font-size: 13px; font-weight: 500; }
+  .new { outline: 3px solid #e8590c; outline-offset: 2px; }
+  .notes { margin-top: 26px; background: #fff; border-radius: 10px; padding: 14px 16px; font-size: 13.5px; color: #333; }
+  .notes li { margin: 3px 0 3px 18px; }
+</style></head><body>
+<h1>15 · Digests by category, each opening to its recent weeks</h1>
+<p class="intro">The Digests list becomes one row per category (today it's weeks, each with its categories). Like a Following line: clicking the row opens the newest digest, and a ⌄ (on hover) opens the row to its 3 most recent weeks. "See more" shows up to 9.</p>
+<div class="row">
+  <div class="opt">
+    <div class="olabel">Closed, one open</div>
+    <div class="osub">Rows sorted by name. The week after the name is the newest digest's. A row fades when its newest digest is read.</div>
+    <div class="colm">
+      <div class="head"><span class="pi"></span><div><b>Digests</b><small>niceflux</small></div></div>
+      <div style="height:8px"></div>
+      <div class="cat faded"><div class="t">Cooking <span class="age">· Last week</span></div></div>
+      <div class="cat new open">
+        <div class="t">Making <span class="age">· This week</span><span class="chev hot">⌃</span></div>
+        <div class="wk sel">This week · still filling up<span>Dec 13–19</span></div>
+        <div class="wk read">Last week<span>Dec 6–12</span></div>
+        <div class="wk">Week of Nov 29<span>Nov 29–Dec 5</span></div>
+        <div class="more">See more</div>
+      </div>
+      <div class="cat"><div class="t">Science <span class="age">· This week</span><span class="chev">⌄</span></div></div>
+      <div class="cat faded"><div class="t">Travel <span class="age">· 3 weeks ago</span></div></div>
+    </div>
+  </div>
+  <div class="opt">
+    <div class="olabel">After "See more"</div>
+    <div class="osub">Up to 9 weeks that have posts in this category (weeks with none are skipped). Older ones aren't listed.</div>
+    <div class="colm">
+      <div class="head"><span class="pi"></span><div><b>Digests</b><small>niceflux</small></div></div>
+      <div style="height:8px"></div>
+      <div class="cat faded"><div class="t">Cooking <span class="age">· Last week</span></div></div>
+      <div class="cat new open">
+        <div class="t">Making <span class="age">· This week</span><span class="chev hot">⌃</span></div>
+        <div class="wk sel">This week · still filling up<span>Dec 13–19</span></div>
+        <div class="wk read">Last week<span>Dec 6–12</span></div>
+        <div class="wk">Week of Nov 29<span>Nov 29–Dec 5</span></div>
+        <div class="wk read">Week of Nov 22<span>Nov 22–28</span></div>
+        <div class="wk read">Week of Nov 15<span>Nov 15–21</span></div>
+        <div class="wk">Week of Nov 1<span>Nov 1–7</span></div>
+        <div class="wk read">Week of Oct 25<span>Oct 25–31</span></div>
+        <div class="wk read">Week of Oct 18<span>Oct 18–24</span></div>
+        <div class="wk read">Week of Oct 11<span>Oct 11–17</span></div>
+      </div>
+      <div class="cat"><div class="t">Science <span class="age">· This week</span><span class="chev">⌄</span></div></div>
+    </div>
+  </div>
+</div>
+<div class="notes"><b>Either way</b><ul>
+  <li>The open digest's week is highlighted; its page fills the reader pane as now (030, 033).</li>
+  <li>Read digests (opened, 032) are greyed; This week turns unread again when new posts arrive.</li>
+  <li>One row open at a time; the open row is remembered while you stay in Digests.</li>
+</ul></div>
+</body></html>
