@@ -1,0 +1,72 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>17 Stream by category</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; background: #d9d9d9; color: #111; padding: 28px; width: 1240px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .intro { color: #444; font-size: 14px; margin-bottom: 22px; max-width: 1150px; }
+  .row { display: flex; gap: 0; align-items: flex-start; background: #f1f1f1; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.15); overflow: hidden; }
+  .colm { width: 300px; padding-bottom: 14px; border-right: 1px solid #e0e0e0; align-self: stretch; }
+  .head { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e3e3e3; }
+  .head .pi { width: 20px; height: 18px; border: 1.8px solid #555; border-radius: 4px; }
+  .head b { display: block; font-size: 14.5px; } .head small { color: #888; font-size: 12.5px; }
+  .cat { margin: 2px 8px; padding: 9px 8px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+  .cat .age { color: #999; font-weight: 400; font-size: 12.5px; }
+  .faded { opacity: .55; } .sel { background: #e2e2e2; }
+  .page { flex: 1; background: #fff; padding: 30px 40px 24px; }
+  .kick { color: #888; font-size: 13px; } .title { font-size: 26px; font-weight: 600; margin: 4px 0 2px; } .sub { color: #999; font-size: 13px; padding-bottom: 10px; border-bottom: 1px solid #eee; }
+  .feed { display: flex; align-items: center; gap: 10px; padding: 11px 10px; margin: 0 -10px; border-radius: 10px; font-size: 16px; font-weight: 600; border-bottom: 1px solid #f0f0f0; }
+  .feed .age { color: #999; font-weight: 400; font-size: 13px; }
+  .feed .chev { margin-left: auto; color: #888; font-size: 12px; }
+  .fav { width: 20px; height: 20px; border-radius: 4px; flex: none; }
+  .feed.open { border-bottom: 0; }
+  .posts { padding: 0 0 10px 30px; border-bottom: 1px solid #f0f0f0; }
+  .day { color: #999; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 8px 0 4px; }
+  .post { display: flex; gap: 14px; padding: 9px 10px; margin: 0 -10px; border-radius: 10px; }
+  .post .body { flex: 1; }
+  .post .t { font-size: 15.5px; font-weight: 600; }
+  .post .d { color: #666; font-size: 13.5px; line-height: 1.4; margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .post .m { color: #999; font-size: 12px; margin-top: 4px; }
+  .post.read .t, .post.read .d { opacity: .5; }
+  .thumb { flex: none; width: 88px; height: 60px; border-radius: 8px; }
+  .more { color: #2563eb; font-size: 13px; font-weight: 500; padding: 6px 0 2px; }
+  .new { outline: 3px solid #e8590c; outline-offset: 2px; }
+  .notes { margin-top: 26px; background: #fff; border-radius: 10px; padding: 14px 16px; font-size: 13.5px; color: #333; }
+  .notes li { margin: 3px 0 3px 18px; }
+</style></head><body>
+<h1>17 · The Stream by category; each a page of feeds</h1>
+<p class="intro">Like Digests: the Stream list has one row per category with Stream feeds. Clicking one draws its page in the reader pane, listing just its feeds. Clicking a feed opens it to its posts from the last 7 days (STREAM_DAYS, up from 2), each with a thumbnail and the start of its text.</p>
+<div class="row">
+  <div class="colm">
+    <div class="head"><span class="pi"></span><div><b>Stream</b><small>niceflux</small></div></div>
+    <div style="height:8px"></div>
+    <div class="cat sel new">News <span class="age">· 12 minutes</span></div>
+    <div class="cat">Science <span class="age">· 3 hours</span></div>
+    <div class="cat faded">Tech <span class="age">· a day</span></div>
+  </div>
+  <div class="page">
+    <div class="kick">Stream · last 7 days</div><div class="title">News</div><div class="sub">4 feeds</div>
+    <div class="feed new open"><span class="fav" style="background:#b91c1c"></span>The Daily Ledger <span class="age">· 12 minutes</span><span class="chev">⌃</span></div>
+    <div class="posts">
+      <div class="day">Today</div>
+      <div class="post"><div class="body"><div class="t">Harbour bridge closes for repairs through March</div><div class="d">The city's oldest crossing will shut to traffic from Monday while crews replace the deck, the transport office said on Thursday. Buses will divert via…</div><div class="m">3 min · 12 minutes</div></div><span class="thumb" style="background:linear-gradient(135deg,#94a3b8,#334155)"></span></div>
+      <div class="post read"><div class="body"><div class="t">Council approves winter shelter budget</div><div class="d">After a two-hour debate, councillors voted 9–2 to fund three more shelters, at a cost of…</div><div class="m">2 min · 5 hours</div></div></div>
+      <div class="day">Yesterday</div>
+      <div class="post"><div class="body"><div class="t">The ferry timetable, explained</div><div class="d">Why the 7:40 never seems to leave at 7:40, and what the operator says it is doing about it.</div><div class="m">6 min · a day</div></div><span class="thumb" style="background:linear-gradient(135deg,#7dd3fc,#0369a1)"></span></div>
+      <div class="day">Tuesday</div>
+      <div class="post read"><div class="body"><div class="t">Tram line 4 extension opens early</div><div class="d">The extension to the hospital opened six weeks ahead of schedule on Tuesday morning, with free rides until…</div><div class="m">2 min · 3 days</div></div><span class="thumb" style="background:linear-gradient(135deg,#fcd34d,#b45309)"></span></div>
+      <div class="more">Show older</div>
+    </div>
+    <div class="feed"><span class="fav" style="background:#0f766e"></span>Metro Wire <span class="age">· an hour</span><span class="chev">⌄</span></div>
+    <div class="feed faded"><span class="fav" style="background:#a16207"></span>Northern Courier <span class="age">· 9 hours</span><span class="chev">⌄</span></div>
+    <div class="feed"><span class="fav" style="background:#6d28d9"></span>Week in Review <span class="age">· a day</span><span class="chev">⌄</span></div>
+  </div>
+</div>
+<div class="notes"><b>Details</b><ul>
+  <li>Categories and feeds are sorted by newest post, so what's fresh is on top. The age is the newest post's; no counts (004).</li>
+  <li>A feed or category fades when all its posts in the window are read. Feeds with no posts in the last 7 days aren't listed.</li>
+  <li>With a week of posts, a busy feed opens to its newest 10, grouped by day (Today, Yesterday, then weekday names); "Show older" shows the rest of the week.</li>
+  <li>Several feeds can be open at once. Clicking a post opens it in the reader and marks it read as now (017); right-click/swipe to dismiss as now.</li>
+  <li>On a phone, the category's page replaces the list, with a back button, as a digest does.</li>
+</ul></div>
+</body></html>
