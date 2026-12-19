@@ -87,6 +87,8 @@ tables niceflux needs. It's safe to run any number of times. To set the role up 
 | `NEXTFLUX_UPSTREAM` | required | Where the Nextflux container answers, e.g. `http://nextflux:3000` |
 | `NICEFLUX_OVERLAY` | `on` | `off` serves plain Nextflux to every device |
 | `FAVES_RECENT_POSTS`, `FAVES_DAYS`, `STREAM_DAYS` | `3`, `7`, `2` | See design.md §5.8 |
+| `READECK_URL`, `READECK_TOKEN` | none | Optional: list unread Readeck bookmarks in a Readeck view (decision 038). The URL as your browser reaches Readeck; a Readeck API token (Profile → API tokens) with bookmarks: read |
+| `READECK_INTERNAL_URL` | `READECK_URL` | Where niceflux's server reaches Readeck, if that's a different address (say, on the Docker network) |
 
 `/healthz` reports whether niceflux can reach the database and Miniflux, and whether Miniflux's
 schema is a version the tests cover (Miniflux 2.3.6).

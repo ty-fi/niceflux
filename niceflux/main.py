@@ -24,6 +24,7 @@ from .db import LAYERS
 from .home import build_home
 from .layers import UnknownFeed, feed_layers, set_layer
 from .miniflux_api import MinifluxClient
+from .readeck import ReadeckClient
 from .reads import READ_POLL_MINUTES, poll_reads
 from .sync import FEED_SYNC_MINUTES, sync_feeds
 
@@ -200,6 +201,9 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
         app.state.pool = await db.open_pool(settings.database_url)
         await db.migrate(app.state.pool)
         app.state.icons = {}  # feed id -> (fetched at, (media type, bytes) or None)
+        app.state.readeck = (ReadeckClient(settings.readeck_url, settings.readeck_token,
+                                           internal_url=settings.readeck_internal_url, transport=http_transport)
+                             if settings.readeck_url and settings.readeck_token else None)
         app.state.miniflux = MinifluxClient(settings.miniflux_url, settings.miniflux_api_key,
                                             transport=miniflux_transport)
         app.state.runtime = Runtime()
@@ -219,6 +223,8 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
             await app.state.upstream.aclose()
+            if app.state.readeck:
+                await app.state.readeck.aclose()
             await app.state.miniflux.aclose()
             await app.state.pool.close()
 
@@ -274,7 +280,8 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
     async def config():
         """Whether the overlay should run. Checked by the overlay itself, so a cached Nextflux page
         that still carries the script obeys NICEFLUX_OVERLAY=off too."""
-        return {"overlay": settings.overlay, "version": __version__}
+        return {"overlay": settings.overlay, "version": __version__,
+                "readeck": bool(settings.readeck_url and settings.readeck_token)}
 
     @app.post(f"{PREFIX}/login")
     async def login(body: Login, request: Request, response: Response):
@@ -365,6 +372,20 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
         if body is None:
             raise HTTPException(404, "no such category")
         return body
+
+    @api.get("/readeck")
+    async def readeck_unread(request: Request):
+        """Readeck's unread and partly read bookmarks (038). 404 when Readeck isn't set up."""
+        client = request.app.state.readeck
+        if client is None:
+            raise HTTPException(404, "Readeck isn't set up")
+        try:
+            bookmarks = await client.unread()
+        except httpx.HTTPStatusError as exc:
+            raise HTTPException(502, f"Readeck answered {exc.response.status_code}")
+        except httpx.HTTPError as exc:
+            raise HTTPException(502, f"Couldn't reach Readeck: {type(exc).__name__}")
+        return {"bookmarks": bookmarks, "url": client.public_url}
 
     @api.get("/history")
     async def get_history(request: Request, offset: int = 0):

@@ -38,6 +38,7 @@ const state = {
   kept: null,            // {post, blog}: the Faves post open in the reader keeps its card until you move on (031)
   history: { posts: [], more: false, loaded: false },  // the sidebar's History (034)
   openLine: null,        // the Following line opened to show its blog's newest posts (035)
+  readeck: false,        // Readeck is set up: show its view (038)
   paused: false,
   stripOpen: false,
   lastPath: location.pathname,
@@ -66,6 +67,8 @@ function fill(el, ...children) {
 }
 
 const ICONS = {
+  bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+  external: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
   gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
   sync: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
@@ -270,6 +273,7 @@ async function boot() {
   try {
     const cfg = await fetch(`${NF}/config`, { credentials: "same-origin" }).then((r) => r.json());
     if (!cfg.overlay) return;  // NICEFLUX_OVERLAY=off: stock Nextflux (028)
+    state.readeck = !!cfg.readeck;  // the Readeck view, when it's set up (038)
   } catch {
     return;
   }
@@ -415,8 +419,17 @@ function renderNav(nav) {
       onkeydown: (e) => { if (e.key === "Enter") { setMode(mode); closeSheet(); } },
     }, icon(ic), h("span", {}, label))));
   const open = historyOpen();
+  const readeckItem = !state.readeck ? null : h("ul", { class: `${nav.dataset.menu} nf-nav-readeck`, "data-sidebar": "menu" },
+    h("li", { class: nav.dataset.item, "data-sidebar": "menu-item" },
+      h("a", {
+        role: "button", tabindex: 0, class: `${nav.dataset.button} nf-navitem`, "data-sidebar": "menu-button",
+        "data-active": String(view === "readeck"),
+        onclick: (e) => { e.preventDefault(); setMode("readeck"); closeSheet(); },
+        onkeydown: (e) => { if (e.key === "Enter") { setMode("readeck"); closeSheet(); } },
+      }, icon("bookmark"), h("span", {}, "Readeck"))));
   fill(nav,
     h("ul", { class: nav.dataset.menu, "data-sidebar": "menu" }, items),
+    readeckItem,
     h("div", { class: "nf-hist" },
       h("button", { class: "nf-hist-head", "aria-expanded": String(open), onclick: toggleHistory },
         h("span", {}, "History"), icon("chevron", "nf-hist-chev")),
@@ -557,12 +570,16 @@ function renderPanel() {
   if (!state.mode) { panel?.remove(); return; }
   if (!panel) return;
   const trigger = document.querySelector('.article-list-header [data-sidebar="trigger"]');
-  const titles = { home: "Home", digests: "Digests", digest: "Digest", stream: "Stream" };
+  const titles = { home: "Home", digests: "Digests", digest: "Digest", stream: "Stream", readeck: "Readeck" };
   const subtitle = h("span", { class: "nf-sub" }, "niceflux");
   const header = h("div", { class: "nf-header" },
     h("button", { class: `${trigger?.className || ""} nf-btn`, "aria-label": "Toggle Sidebar", onclick: () => trigger?.click() }, icon("panel")),
     h("div", { class: "nf-titles" }, h("span", { class: "nf-title" }, titles[viewName()]), subtitle),
     viewName() === "home" ? h("button", { class: "nf-btn", title: "Fetch new posts", "aria-label": "Sync", onclick: (e) => manualSync(e, subtitle) }, icon("sync")) : null,
+    viewName() === "readeck" ? h("button", {
+      class: "nf-btn", title: "Open Readeck", "aria-label": "Open Readeck",
+      onclick: () => { const url = state.data.readeck?.url; if (url) window.open(url, "_blank", "noopener"); },
+    }, icon("external")) : null,
     isPhone() ? h("button", { class: "nf-btn", "aria-label": "niceflux settings", onclick: () => openSettings("feeds") }, icon("gear")) : null,
   );
   const scroll = h("div", { class: `nf-scroll${isPhone() ? "" : " nf-no-bar"}` }, h("div", { class: "nf-loading" }, "Loading…"));
@@ -588,7 +605,7 @@ async function loadView(refresh) {
   // Show what we have, and fetch again if asked to, or if a post was opened since (031).
   if (!refresh && cached) {
     draw(scroll, view, cached);
-    if (cached._at > state.lastOpenAt) return;
+    if (cached._at > state.lastOpenAt && view !== "readeck") return;  // Readeck is read elsewhere: always ask
   }
   try {
     const at = Date.now();
@@ -596,6 +613,7 @@ async function loadView(refresh) {
     if (view === "home") data = await api("/home");
     else if (view === "digests") data = await api("/digests");
     else if (view === "stream") data = await api("/stream");
+    else if (view === "readeck") data = await api("/readeck");
     else if (view === "digest") {
       const [, cat, week] = mode.split(":");
       data = await api(`/digests/${cat}${week ? `?week=${week}` : ""}`);
@@ -779,7 +797,7 @@ function followingLine(blog) {
 // with the open one highlighted, and draws the digest itself as a page in the reader pane (030).
 function renderColumn(view, data) {
   if (view === "digest") return isPhone() ? digestPage(data, true) : renderDigests(state.data.digests || { weeks: [] });
-  return { home: renderHome, digests: renderDigests, stream: renderStream }[view](data);
+  return { home: renderHome, digests: renderDigests, stream: renderStream, readeck: renderReadeck }[view](data);
 }
 
 function renderDigests(data) {
@@ -849,6 +867,31 @@ function ensureDigestPage(redraw = false) {
   fill(page, digestPage(data, false));
   page.scrollTop = page.dataset.mode === state.mode ? keep : 0;
 }
+
+// ---- Readeck (038): unread and partly read bookmarks; each opens in Readeck, in a new tab
+
+function renderReadeck(data) {
+  if (!data.bookmarks.length) return h("div", { class: "nf-empty" }, "Nothing unread in Readeck.");
+  return data.bookmarks.map((b) => {
+    const saved = ago(b.saved_at);
+    return h("a", { class: "nf-rd", href: b.link, target: "_blank", rel: "noopener" },
+      h("div", { class: "nf-rd-text" },
+        h("div", { class: "nf-rd-site" },
+          b.icon ? h("img", { class: "nf-rd-icon", src: b.icon, alt: "", loading: "lazy", onerror: (e) => e.target.remove() }) : null,
+          h("span", {}, b.site)),
+        h("div", { class: "nf-rd-title" }, b.title),
+        h("div", { class: "nf-rd-meta" }, [b.reading_time ? `${b.reading_time} min` : null,
+          saved ? (saved === "just now" ? "saved just now" : `saved ${saved} ago`) : null].filter(Boolean).join(" · ")),
+        b.read_progress > 0 ? h("div", { class: "nf-rd-progress", title: `${b.read_progress}% read` },
+          h("i", { style: `width: ${Math.min(100, b.read_progress)}%` })) : null),
+      b.thumbnail ? h("img", { class: "nf-rd-thumb", src: b.thumbnail, alt: "", loading: "lazy", onerror: (e) => e.target.remove() }) : null);
+  });
+}
+
+// Back from reading in Readeck's tab: what's finished there leaves the list.
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && state.mode === "readeck") loadView(true);
+});
 
 function renderStream(data) {
   const posts = data.posts.filter((p) => !isPending(p.id));

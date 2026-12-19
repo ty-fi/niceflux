@@ -79,6 +79,10 @@ services:
       MINIFLUX_API_KEY: ${NICEFLUX_MINIFLUX_API_KEY}   # Miniflux: Settings → API Keys
       NEXTFLUX_UPSTREAM: http://nextflux:3000          # the stock Nextflux container
       # NICEFLUX_OVERLAY: "off"                        # stock Nextflux for every device
+      # Optional: unread Readeck bookmarks in a Readeck view (decision 038).
+      # READECK_URL: https://readeck.example.com       # as your browser reaches it
+      # READECK_TOKEN: ${READECK_TOKEN}                # Readeck: Profile → API tokens (bookmarks: read)
+      # READECK_INTERNAL_URL: http://readeck:8000      # only if niceflux reaches it by another address
     restart: unless-stopped
 
 volumes:

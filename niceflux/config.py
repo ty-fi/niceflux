@@ -32,6 +32,9 @@ class Settings:
     stream_days: int = 2
     host: str = "0.0.0.0"
     port: int = 8000
+    readeck_url: str | None = None           # Readeck as the browser reaches it (038)
+    readeck_token: str | None = None
+    readeck_internal_url: str | None = None  # if niceflux reaches Readeck by another address
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -49,4 +52,7 @@ class Settings:
             stream_days=_int("STREAM_DAYS", 2),
             host=_str("HOST", "0.0.0.0"),
             port=_int("PORT", 8000),
+            readeck_url=_url("READECK_URL"),
+            readeck_token=_str("READECK_TOKEN"),
+            readeck_internal_url=_url("READECK_INTERNAL_URL"),
         )
