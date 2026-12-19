@@ -1,0 +1,79 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>14 Readeck</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; background: #d9d9d9; color: #111; padding: 28px; width: 1180px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .intro { color: #444; font-size: 14px; margin-bottom: 22px; }
+  .desk { width: 1120px; height: 720px; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.15); background: #f1f1f1; display: flex; }
+  .side { width: 256px; flex: none; padding: 8px; display: flex; flex-direction: column; }
+  .brand { display: flex; gap: 8px; align-items: center; padding: 6px 8px 10px; } .brand b { font-size: 14px; } .brand small { display: block; color: #888; font-size: 12px; }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid #dcdcdc; margin: 0 -8px 8px; padding-left: 10px; }
+  .tab { padding: 6px 12px 7px; font-size: 13px; color: #777; border-radius: 9px 9px 0 0; border: 1px solid transparent; border-bottom: 0; margin-bottom: -1px; }
+  .tab.on { background: #f1f1f1; color: #111; font-weight: 600; border-color: #dcdcdc; }
+  .it { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 10px; font-size: 14.5px; }
+  .it.on { background: #e2e2e2; font-weight: 600; }
+  .it i { width: 16px; height: 16px; border: 1.6px solid #555; border-radius: 4px; display: inline-block; }
+  .grp { color: #777; font-size: 12px; padding: 12px 8px 4px; display: flex; justify-content: space-between; }
+  .h { padding: 6px 8px; } .h b { display: block; font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .h small { color: #888; font-size: 11.5px; }
+  .new { outline: 3px solid #e8590c; outline-offset: 1px; border-radius: 10px; }
+  .colm { width: 380px; flex: none; border-left: 1px solid #e6e6e6; }
+  .head { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #e3e3e3; }
+  .head .pi { width: 20px; height: 18px; border: 1.8px solid #555; border-radius: 4px; }
+  .head b { display: block; font-size: 14.5px; } .head small { color: #888; font-size: 12.5px; } .head .sp { flex: 1; } .head .ext { color: #2563eb; font-size: 12.5px; }
+  .row { display: flex; gap: 12px; padding: 10px 16px; align-items: flex-start; }
+  .row .txt { flex: 1; min-width: 0; }
+  .site { display: flex; gap: 6px; align-items: center; color: #777; font-weight: 700; font-size: 12px; }
+  .fav { width: 16px; height: 16px; border-radius: 4px; background: #fff; border: 1px solid #ddd; }
+  .row h3 { font-size: 15px; margin: 3px 0; line-height: 1.3; }
+  .meta { color: #888; font-size: 12px; }
+  .prog { height: 3px; background: #e3e3e3; border-radius: 2px; margin-top: 6px; width: 120px; overflow: hidden; } .prog i { display: block; height: 100%; background: #2563eb; }
+  .thumb { width: 72px; height: 48px; border-radius: 8px; flex: none; margin-top: 18px; }
+  .reader { flex: 1; margin: 8px; background: #fff; border-radius: 12px; display: grid; place-items: center; color: #999; }
+  .notes { margin-top: 26px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+  .note { background: #fff; border-radius: 10px; padding: 14px 16px; font-size: 13.5px; color: #333; }
+  .note b { display: block; margin-bottom: 4px; } .note li { margin: 3px 0 3px 18px; }
+</style></head><body>
+<h1>14 · Readeck: unread bookmarks</h1>
+<p class="intro">A <b>Readeck</b> item on the niceflux tab, between the views and History, opens a list of the bookmarks Readeck has as unread (or partly read), newest saved first, in the middle column. Clicking one opens it in Readeck, in a new tab. niceflux never changes a bookmark: when Readeck has it as read, or archived, it leaves the list.</p>
+<div class="desk">
+  <div class="side">
+    <div class="brand"><span style="width:28px;height:28px;border-radius:50%;background:#dbe4ff"></span><div><b>Nextflux</b><small>Today at 16:54</small></div></div>
+    <div class="tabs"><div class="tab on">◈ niceflux</div><div class="tab">Nextflux</div></div>
+    <div class="it"><i></i>Home</div>
+    <div class="it"><i></i>Digests</div>
+    <div class="it"><i></i>Stream</div>
+    <div class="it on new" style="margin-top:6px"><i style="border-radius:3px 3px 8px 8px"></i>Readeck</div>
+    <div class="grp"><span>History</span><span>⌄</span></div>
+    <div class="h"><b>Glue-ups without clamps</b><small>Sawdust · 12 minutes</small></div>
+    <div class="h"><b>Notes on a cold-weather comet</b><small>Orbit Weekly · an hour</small></div>
+    <div class="h"><b>Petri dishes for the very patient</b><small>Petri Notes · 3 hours</small></div>
+  </div>
+  <div class="colm new" style="border-radius:0">
+    <div class="head"><span class="pi"></span><div><b>Readeck</b><small>niceflux</small></div><span class="sp"></span><span class="ext">Open Readeck ↗</span></div>
+    <div class="row"><div class="txt"><div class="site"><span class="fav"></span>The Atlantic</div><h3>The quiet revolution in public libraries</h3><div class="meta">14 min · saved 2 hours ago</div></div><span class="thumb" style="background:linear-gradient(135deg,#d6b98c,#7a5a32)"></span></div>
+    <div class="row"><div class="txt"><div class="site"><span class="fav"></span>lwn.net</div><h3>A look at the new scheduler, two years on</h3><div class="meta">22 min · saved yesterday</div><div class="prog"><i style="width:40%"></i></div></div></div>
+    <div class="row"><div class="txt"><div class="site"><span class="fav"></span>Low-tech Magazine</div><h3>How to build a low-tech solar panel</h3><div class="meta">9 min · saved 3 days ago</div></div><span class="thumb" style="background:linear-gradient(135deg,#9fc0a8,#3c6a4c)"></span></div>
+    <div class="row"><div class="txt"><div class="site"><span class="fav"></span>example.com</div><h3>Example Domain</h3><div class="meta">saved a week ago</div></div></div>
+    <div class="row"><div class="txt"><div class="site"><span class="fav"></span>Aeon</div><h3>Why we find old maps so hard to read</h3><div class="meta">18 min · saved 2 weeks ago</div></div><span class="thumb" style="background:linear-gradient(135deg,#c7b3d9,#5b4a7a)"></span></div>
+  </div>
+  <div class="reader">No articles selected</div>
+</div>
+<div class="notes">
+  <div class="note"><b>The list</b><ul>
+    <li>Bookmarks Readeck has as unread or reading, not archived; newest saved first.</li>
+    <li>Site icon and name, title, reading time, when saved; a thin bar for partly read ones; the thumbnail on the right, as on digest pages.</li>
+    <li>No counts. "Open Readeck ↗" in the header.</li>
+  </ul></div>
+  <div class="note"><b>Opening</b><ul>
+    <li>Click: the bookmark in Readeck's reader, in a new tab. No read marks from niceflux.</li>
+    <li>Coming back to the tab reloads the list, so what you finished in Readeck is gone.</li>
+    <li>Not in History, not in niceflux's signals.</li>
+  </ul></div>
+  <div class="note"><b>Setting it up</b><ul>
+    <li><code>READECK_URL</code>: Readeck's address, as your browser reaches it.</li>
+    <li><code>READECK_TOKEN</code>: an API token from Readeck (Profile → API tokens), with "bookmarks: read".</li>
+    <li>Optional <code>READECK_INTERNAL_URL</code> if niceflux reaches Readeck by another address. Without a token, no Readeck item.</li>
+  </ul></div>
+</div>
+</body></html>
