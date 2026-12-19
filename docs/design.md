@@ -155,12 +155,13 @@ No unread counts. ↻ sync in the header (019).
    the rest faded. Blogs with nothing left in Miniflux's 180 days last, "nothing in 6 months".
 3. **One suggestion card** (§3.3).
 
-### 4.3 Digests (004, 018, 039, 040)
+### 4.3 Digests (004, 018, 039, 040, 042)
 
-One digest per Miniflux category per week, Sunday to Saturday in your Miniflux profile's timezone,
+One digest per Miniflux category per `DIGEST_WEEKS` (2) weeks (042), Sunday to the second Saturday in
+your Miniflux profile's timezone, labelled by its dates,
 covering every feed in the category except Stream, Paused and hidden feeds. **The Digests list has
-one row per category** (039), sorted by name, with its newest digest's week; clicking a row opens
-that digest, and its ⌄ opens the row to its 3 most recent weeks ("See more": up to 9). **A digest is
+one row per category** (039), sorted by name, with its newest digest's dates; clicking a row opens
+that digest, and its ⌄ opens the row to its 3 most recent digests ("See more": up to 9). **A digest is
 a page** (030): on desktop in the reader pane, beside the list, and on a phone in place of it. The
 page groups stories by blog; each story is its title and a small thumbnail (033, 037). **The first
 click on a story opens it in place to the start of its text** (040); a second click, or Read, opens
@@ -447,6 +448,7 @@ Everything niceflux serves is under `/niceflux/`; every other path goes to Nextf
 | `FAVES_RECENT_POSTS` | `3` | How many of a Faves blog's newest posts are checked for unread ones |
 | `FAVES_DAYS` | `7` | A post leaves Faves after this many days unread |
 | `STREAM_DAYS` | `7` | How long posts stay on the Stream page |
+| `DIGEST_WEEKS` | `2` | How many weeks each digest covers (042) |
 
 Trigger counts, `BULK_READ_MIN` and `SUGGESTION_BACKLOG` are constants in `suggest.py`,
 not settings.
