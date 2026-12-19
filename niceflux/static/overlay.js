@@ -274,6 +274,7 @@ async function boot() {
     return;
   }
   document.documentElement.classList.add("nf");
+  watchEntryStatus();
   if (localStorage.getItem(OFF_KEY) !== "1") {
     await ensureSession();
     state.mode = sessionStorage.getItem(MODE_KEY) || null;
@@ -470,6 +471,34 @@ async function loadHistory(offset = 0) {
     if (!(e instanceof SignedOut)) report(e);
   }
   renderSidebar();
+}
+
+// Nextflux changes a post's read state with PUT /v1/entries to Miniflux, from the browser (its
+// Unread button, or clicks in its own lists). Watch for those so History and niceflux's views
+// follow at once: a post marked unread leaves History and shows as unread again (034).
+function watchEntryStatus() {
+  const { open, send } = XMLHttpRequest.prototype;
+  XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+    this.nfRequest = { method: String(method).toUpperCase(), url: String(url) };
+    return open.call(this, method, url, ...rest);
+  };
+  XMLHttpRequest.prototype.send = function (body) {
+    const req = this.nfRequest;
+    if (req?.method === "PUT" && /\/v1\/entries\/?(\?|$)/.test(req.url) && typeof body === "string") {
+      this.addEventListener("loadend", () => { if (this.status >= 200 && this.status < 300) entryStatusChanged(body); });
+    }
+    return send.call(this, body);
+  };
+}
+
+function entryStatusChanged(body) {
+  let change;
+  try { change = JSON.parse(body); } catch { return; }
+  if (!Array.isArray(change.entry_ids)) return;
+  if (change.status === "unread") for (const id of change.entry_ids) state.opened.delete(id);
+  state.lastOpenAt = Date.now();  // views fetched before this are fetched again when shown (031)
+  if (historyOpen()) loadHistory();
+  rerender();
 }
 
 let historyTimer = null;
@@ -852,6 +881,19 @@ function openPost(post, source, blog = null) {
   if (state.mode) history.replaceState({ ...(history.state || {}), nfMode: state.mode }, "");
   navigate(`/article/${post.id}`);
   rerender();  // shows it as read straight away; the refresh comes when you move on (031)
+  markReadInNextflux(post.id);
+}
+
+// Posts niceflux opens arrive by address, so Nextflux doesn't mark them read, and its reader then
+// offers "Read" for a post Miniflux already has as read (niceflux's server marks it). Press that
+// button for it once the reader shows the post, so Nextflux's own state (its Unread button, its
+// counts) agrees. If the button isn't found, the server's mark still stands.
+function markReadInNextflux(id, tries = 20) {
+  if (location.pathname !== `/article/${id}`) return;
+  const button = document.querySelector('#reader button[aria-label="Read"]');
+  if (button) { button.click(); return; }
+  if (document.querySelector('#reader button[aria-label="Unread"]') && tries < 18) return;  // already read there
+  if (tries > 0) setTimeout(() => markReadInNextflux(id, tries - 1), 150);
 }
 
 function openFeed(feedId) {
