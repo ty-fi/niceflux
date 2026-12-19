@@ -151,8 +151,9 @@ No unread counts. ↻ sync in the header (019).
    excerpt, image): unread posts among each Faves blog's `FAVES_RECENT_POSTS` (3) newest, fetched in
    the last `FAVES_DAYS` (7). A Faves blog with none drops into Following, marked ★, until it posts
    again.
-2. **Following:** one line per blog: icon, name, latest title, age. Blogs with unread posts first,
-   the rest faded. Blogs with nothing left in Miniflux's 180 days last, "nothing in 6 months".
+2. **Following:** one line per blog: icon, name, and its newest unread post's title and age (043),
+   sorted by that post; blogs with nothing unread among their newest 3 after them, faded, showing
+   their newest post. Blogs with nothing left in Miniflux's 180 days last, "nothing in 6 months".
 3. **One suggestion card** (§3.3).
 
 ### 4.3 Digests (004, 018, 039, 040, 042)
