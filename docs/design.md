@@ -66,7 +66,7 @@ Miniflux's history, and you review the list once (§4.0, decision 020). Feeds ad
 | **Following** | One compact line per blog on Home. |
 | **Background** | Off Home. Still in its category's weekly digest. |
 | **Paused** | Paused in Miniflux (`disabled: true`): it stops fetching but keeps its posts. Hidden everywhere except the settings window's Feeds. |
-| **Stream** | Beside the chain, for frequent posters. A page you visit on purpose, newest first. Posts drop off after `STREAM_DAYS` (2). Left out of the digests. |
+| **Stream** | Beside the chain, for frequent posters. A page you visit on purpose, newest first. Posts drop off after `STREAM_DAYS` (7). Left out of the digests. |
 
 The chain runs **Faves → Following → Background → Paused → Unsubscribed**. Unsubscribing
 (`DELETE /v1/feeds/{id}`, which also deletes the feed's posts in Miniflux) is a separate action in
@@ -155,19 +155,24 @@ No unread counts. ↻ sync in the header (019).
    the rest faded. Blogs with nothing left in Miniflux's 180 days last, "nothing in 6 months".
 3. **One suggestion card** (§3.3).
 
-### 4.3 Digests (004, 018)
+### 4.3 Digests (004, 018, 039, 040)
 
-Weeks newest first (This week, still filling up; Last week; then by date, back 180 days), each with
-its categories and post counts. One digest per Miniflux category per week, Sunday to Saturday in your
-Miniflux profile's timezone, covering every feed in the category except Stream, Paused and hidden
-feeds. **A category opens its digest as a page** (030): on desktop in the reader pane, beside the list
-of digests, and on a phone in place of the list. The page groups stories by blog, each with its
-title, reading time, age, a short preview and an image. Opening a post from a digest records the
-source, for the Background → Following trigger.
+One digest per Miniflux category per week, Sunday to Saturday in your Miniflux profile's timezone,
+covering every feed in the category except Stream, Paused and hidden feeds. **The Digests list has
+one row per category** (039), sorted by name, with its newest digest's week; clicking a row opens
+that digest, and its ⌄ opens the row to its 3 most recent weeks ("See more": up to 9). **A digest is
+a page** (030): on desktop in the reader pane, beside the list, and on a phone in place of it. The
+page groups stories by blog; each story is its title and a small thumbnail (033, 037). **The first
+click on a story opens it in place to the start of its text** (040); a second click, or Read, opens
+it in the reader. Opening a post from a digest records the source, for the Background → Following
+trigger.
 
-### 4.4 Stream (004, 017)
+### 4.4 Stream (004, 017, 041)
 
-Posts from Stream feeds from the last `STREAM_DAYS` (2), newest first. Read posts faded.
+**The Stream list has one row per category with Stream feeds**, sorted by newest post. Clicking a
+row draws that category's page, like a digest: its feeds by name. Clicking a feed opens it to its
+posts from the last `STREAM_DAYS` (7), newest 10 first ("Show older" for the rest), grouped by day,
+each with a thumbnail and the start of its text. Read posts faded; no counts.
 
 ### 4.5 Dismissing in niceflux's lists (029)
 
@@ -441,7 +446,7 @@ Everything niceflux serves is under `/niceflux/`; every other path goes to Nextf
 | `NICEFLUX_OVERLAY` | `on` | `off` makes niceflux a pure pass-through to Nextflux |
 | `FAVES_RECENT_POSTS` | `3` | How many of a Faves blog's newest posts are checked for unread ones |
 | `FAVES_DAYS` | `7` | A post leaves Faves after this many days unread |
-| `STREAM_DAYS` | `2` | How long posts stay on the Stream page |
+| `STREAM_DAYS` | `7` | How long posts stay on the Stream page |
 
 Trigger counts, `BULK_READ_MIN` and `SUGGESTION_BACKLOG` are constants in `suggest.py`,
 not settings.

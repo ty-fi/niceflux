@@ -7,7 +7,7 @@ Decided 2026-12-17. Step 10, while rewriting the spec. Changes 004's Stream.
 - **Stream posts are marked read when opened**, the same as everywhere else: after 10 s in the
   reader, or on Open original (006). Read posts show as read on the Stream page. This replaces 004's
   "no read state".
-- Stream posts still **drop off the Stream page after a day or two** (`STREAM_DAYS`), so nothing
+- Stream posts still **drop off the Stream page after `STREAM_DAYS`** (7 since 041), so nothing
   piles up there. Posts that drop off unopened stay unread in Miniflux; clearing them in Nextflux
   with "mark all as read" counts as a bulk skip (007).
 - **Feeds marked `hide_globally` in Miniflux, or in a category marked `hide_globally`, are hidden
