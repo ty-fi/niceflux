@@ -30,6 +30,7 @@ class Settings:
     faves_recent_posts: int = 3
     faves_days: int = 7
     stream_days: int = 7  # 041
+    digest_weeks: int = 2  # 042
     host: str = "0.0.0.0"
     port: int = 8000
     readeck_url: str | None = None           # Readeck as the browser reaches it (038)
@@ -50,6 +51,7 @@ class Settings:
             faves_recent_posts=_int("FAVES_RECENT_POSTS", 3),
             faves_days=_int("FAVES_DAYS", 7),
             stream_days=_int("STREAM_DAYS", 7),
+            digest_weeks=max(1, _int("DIGEST_WEEKS", 2)),
             host=_str("HOST", "0.0.0.0"),
             port=_int("PORT", 8000),
             readeck_url=_url("READECK_URL"),

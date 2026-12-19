@@ -43,7 +43,7 @@ def test_stream_shows_recent_posts_from_stream_feeds_by_category(miniflux, make_
     assert [f["title"] for f in data["categories"][1]["feeds"]] == ["Gadget Hourly"]  # Quiet Wire: nothing in the window
 
 
-async def test_digest_weeks_run_sunday_to_saturday_in_the_users_timezone(pool, miniflux):
+async def test_digests_cover_two_weeks_sunday_to_saturday_in_the_users_timezone(pool, miniflux):
     me = miniflux.user()
     science = miniflux.category(me, "Science")
     making = miniflux.category(me, "Making")
@@ -66,43 +66,45 @@ async def test_digest_weeks_run_sunday_to_saturday_in_the_users_timezone(pool, m
     miniflux.entry(me, paused, title="paused, left out", published=utc(2026, 12, 15, 12))
 
     weeks = (await views.digests(pool, me, "America/Denver", now=now))["weeks"]
-    assert [(w["label"], w["week"], [(c["title"], c["posts"]) for c in w["categories"]]) for w in weeks] == [
-        ("This week", "2026-12-13", [("Making", 1), ("Science", 1)]),
-        ("Last week", "2026-12-06", [("Science", 1)]),
-        ("Week of Nov 29", "2026-11-29", [("Science", 1)]),
+    assert [(w["label"], w["week"], w["partial"], [(c["title"], c["posts"]) for c in w["categories"]]) for w in weeks] == [
+        ("Dec 13–26", "2026-12-13", True, [("Making", 1), ("Science", 1)]),
+        ("Nov 29–Dec 12", "2026-11-29", False, [("Science", 2)]),
     ]
+    weekly = (await views.digests(pool, me, "America/Denver", now=now, weeks=1))["weeks"]  # DIGEST_WEEKS=1
+    assert [w["label"] for w in weekly] == ["Dec 13–19", "Dec 6–12", "Nov 29–Dec 5"]
 
     this = await views.digest(pool, me, "America/Denver", science, None, now=now)
-    assert this["label"] == "This week" and this["partial"] is True and this["range"] == "Dec 13 – Dec 19"
+    assert this["range"] == "Dec 13–26" and this["partial"] is True and this["week"] == "2026-12-13"
     assert [(b["title"], [p["title"] for p in b["posts"]]) for b in this["blogs"]] == [
         ("Petri Notes", ["Sunday 1am Denver"])]
     last = await views.digest(pool, me, "America/Denver", science, date(2026, 12, 9), now=now)
-    assert last["label"] == "Last week" and [p["title"] for p in last["blogs"][0]["posts"]] == ["Saturday 11pm Denver"]
+    assert last["range"] == "Nov 29–Dec 12" and last["partial"] is False
+    assert [p["title"] for p in last["blogs"][0]["posts"]] == ["Saturday 11pm Denver", "weeks ago"]
     assert await views.digest(pool, me, "America/Denver", 999, None, now=now) is None
 
 
-async def test_a_digest_is_read_once_opened_and_this_week_again_when_posts_arrive(pool, miniflux):
+async def test_a_digest_is_read_once_opened_and_the_current_one_again_when_posts_arrive(pool, miniflux):
     me = miniflux.user()
     science = miniflux.category(me, "Science")
     a = miniflux.feed(me, science, "Petri Notes")
     await sync_feeds(pool, me)
     utc = lambda *args: datetime(*args, tzinfo=timezone.utc)  # noqa: E731
     now = utc(2026, 12, 16, 18)
-    miniflux.entry(me, a, published=utc(2026, 12, 15, 12))  # this week
-    miniflux.entry(me, a, published=utc(2026, 12, 8, 12))   # last week
+    miniflux.entry(me, a, published=utc(2026, 12, 15, 12))  # this period, Dec 13–26
+    miniflux.entry(me, a, published=utc(2026, 12, 8, 12))   # the last, Nov 29–Dec 12
 
     def read_flags(data):
         return [(w["label"], [c["read"] for c in w["categories"]]) for w in data["weeks"]]
 
-    assert read_flags(await views.digests(pool, me, None, now=now)) == [("This week", [False]), ("Last week", [False])]
+    assert read_flags(await views.digests(pool, me, None, now=now)) == [("Dec 13–26", [False]), ("Nov 29–Dec 12", [False])]
     await views.open_digest(pool, science, date(2026, 12, 13), now=now)
-    await views.open_digest(pool, science, date(2026, 12, 9), now=now)  # any day of the week
-    assert read_flags(await views.digests(pool, me, None, now=now)) == [("This week", [True]), ("Last week", [True])]
+    await views.open_digest(pool, science, date(2026, 12, 2), now=now)  # any day of the period
+    assert read_flags(await views.digests(pool, me, None, now=now)) == [("Dec 13–26", [True]), ("Nov 29–Dec 12", [True])]
 
     later = utc(2026, 12, 17, 9)
-    miniflux.entry(me, a, published=utc(2026, 12, 16, 20), created=later)                  # new this week
-    miniflux.entry(me, a, published=utc(2026, 12, 10, 12), created=later)                  # late, last week
-    assert read_flags(await views.digests(pool, me, None, now=later)) == [("This week", [False]), ("Last week", [True])]
+    miniflux.entry(me, a, published=utc(2026, 12, 16, 20), created=later)                  # new this period
+    miniflux.entry(me, a, published=utc(2026, 12, 10, 12), created=later)                  # late, the last
+    assert read_flags(await views.digests(pool, me, None, now=later)) == [("Dec 13–26", [False]), ("Nov 29–Dec 12", [True])]
 
 
 def test_digest_endpoints(miniflux, make_app):
@@ -116,7 +118,7 @@ def test_digest_endpoints(miniflux, make_app):
     sign_in(client)
 
     weeks = client.get("/niceflux/api/digests").json()["weeks"]
-    assert weeks[0]["label"] == "This week"
+    assert weeks[0]["partial"] is True
     digest = client.get(f"/niceflux/api/digests/{cat}?week={weeks[0]['week']}").json()
     assert digest["blogs"][0]["title"] == "Petri Notes"
     assert "image" in digest["blogs"][0]["posts"][0]  # a thumbnail, when the post has one (037)
@@ -233,3 +235,13 @@ def test_dek_ends_on_a_whole_word():
     assert dek("  Fish &amp; chips,   tonight ") == "Fish & chips, tonight"
     cut = ("word " * 60)[:300]
     assert dek(cut).endswith("word…") and len(dek(cut)) < 300
+
+
+def test_digest_periods_are_fixed_two_week_spans():
+    from niceflux.views import period_label, period_start
+    assert period_start(date(2026, 12, 26), 2) == date(2026, 12, 13)  # the second Saturday
+    assert period_start(date(2026, 12, 27), 2) == date(2026, 12, 27)
+    assert period_start(date(2026, 12, 12), 2) == date(2026, 11, 29)  # before the anchor
+    assert period_start(date(2026, 12, 16), 1) == date(2026, 12, 13)
+    assert period_label(date(2026, 12, 27), 2) == "Dec 27–Jan 9"
+    assert period_label(date(2026, 11, 15), 2) == "Nov 15–28"

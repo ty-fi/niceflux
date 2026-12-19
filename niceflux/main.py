@@ -362,13 +362,14 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
     @api.get("/digests")
     async def get_digests(request: Request):
         uid = await ensure_synced(request)
-        return await views.digests(request.app.state.pool, uid, request.app.state.runtime.timezone)
+        return await views.digests(request.app.state.pool, uid, request.app.state.runtime.timezone,
+                                   weeks=settings.digest_weeks)
 
     @api.get("/digests/{category_id}")
     async def get_digest(category_id: int, request: Request, week: date | None = None):
         uid = await ensure_synced(request)
         body = await views.digest(request.app.state.pool, uid, request.app.state.runtime.timezone,
-                                  category_id, week)
+                                  category_id, week, weeks=settings.digest_weeks)
         if body is None:
             raise HTTPException(404, "no such category")
         return body
@@ -394,7 +395,7 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
 
     @api.post("/digests/{category_id}/opened")
     async def opened_digest(category_id: int, week: date, request: Request):
-        await views.open_digest(request.app.state.pool, category_id, week)
+        await views.open_digest(request.app.state.pool, category_id, week, weeks=settings.digest_weeks)
         return {"ok": True}
 
     @api.get("/feeds/{feed_id}")

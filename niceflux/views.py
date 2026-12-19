@@ -95,40 +95,57 @@ def week_start(day: date) -> date:
     return day - timedelta(days=(day.weekday() + 1) % 7)
 
 
-def week_bounds(sunday: date, tz: ZoneInfo) -> tuple[datetime, datetime]:
-    start = datetime.combine(sunday, time(0), tzinfo=tz)
-    end = datetime.combine(sunday + timedelta(days=7), time(0), tzinfo=tz)
-    return start, end
+# Digests cover `DIGEST_WEEKS` weeks (042), counted from a fixed Sunday so the periods never shift.
+PERIOD_ANCHOR = date(2026, 12, 13)
 
 
-def week_label(sunday: date, this_week: date) -> str:
-    if sunday == this_week:
-        return "This week"
-    if sunday == this_week - timedelta(days=7):
-        return "Last week"
-    return f"Week of {sunday.strftime('%b')} {sunday.day}"
+def period_start(day: date, weeks: int) -> date:
+    """The Sunday that starts the digest period holding `day`."""
+    sunday = week_start(day)
+    return sunday - timedelta(weeks=((sunday - PERIOD_ANCHOR).days // 7) % weeks)
 
 
-async def digests(pool: AsyncConnectionPool, user_id: int, tz_name: str | None, now: datetime | None = None) -> dict:
-    """Every week with posts, newest first, and the categories with posts that week."""
+def period_bounds(start: date, weeks: int, tz: ZoneInfo) -> tuple[datetime, datetime]:
+    return (datetime.combine(start, time(0), tzinfo=tz),
+            datetime.combine(start + timedelta(weeks=weeks), time(0), tzinfo=tz))
+
+
+def period_label(start: date, weeks: int) -> str:
+    """Its dates: "Dec 13–26", or "Nov 29–Dec 12" across a month (042)."""
+    last = start + timedelta(weeks=weeks, days=-1)
+    if last.month == start.month:
+        return f"{start.strftime('%b')} {start.day}–{last.day}"
+    return f"{start.strftime('%b')} {start.day}–{last.strftime('%b')} {last.day}"
+
+
+async def digests(pool: AsyncConnectionPool, user_id: int, tz_name: str | None, now: datetime | None = None,
+                  weeks: int = 2) -> dict:
+    """Every digest period with posts, newest first, and the categories with posts in it. The API
+    still calls a period a "week": its key is the Sunday it starts on."""
     tz = zone(tz_name)
     now = now or datetime.now(timezone.utc)
-    this_week = week_start(now.astimezone(tz).date())
+    current = period_start(now.astimezone(tz).date(), weeks)
     feeds, _ = await _visible_feeds(pool, user_id)
     ids = [f["id"] for f in feeds if f["layer"] in DIGEST_LAYERS]
     rows = await miniflux_db.digest_weeks(pool, user_id, ids, tz.key, now - timedelta(days=HISTORY_DAYS))
-    opens = await digest_opens(pool)
-    weeks: dict[date, list[dict]] = {}
+    totals: dict[tuple[date, int], dict] = {}  # the database counts by week; add the weeks up by period
     for r in rows:
-        opened_at = opens.get((r["category_id"], r["week"]))
-        # Read once opened (032). This week is still filling up: a post fetched since makes it unread.
-        read = opened_at is not None and (r["week"] != this_week or opened_at >= r["newest"])
-        weeks.setdefault(r["week"], []).append(
-            {"category_id": r["category_id"], "title": r["category_title"], "posts": r["posts"], "read": read})
+        key = (period_start(r["week"], weeks), r["category_id"])
+        t = totals.setdefault(key, {"title": r["category_title"], "posts": 0, "newest": r["newest"]})
+        t["posts"] += r["posts"]
+        t["newest"] = max(t["newest"], r["newest"])
+    opens = await digest_opens(pool)
+    periods: dict[date, list[dict]] = {}
+    for (start, category_id), t in totals.items():
+        opened_at = opens.get((category_id, start))
+        # Read once opened (032). The current period is still filling up: a post fetched since makes it unread.
+        read = opened_at is not None and (start != current or opened_at >= t["newest"])
+        periods.setdefault(start, []).append(
+            {"category_id": category_id, "title": t["title"], "posts": t["posts"], "read": read})
     return {"weeks": [
-        {"week": sunday.isoformat(), "label": week_label(sunday, this_week),
+        {"week": start.isoformat(), "label": period_label(start, weeks), "partial": start == current,
          "categories": sorted(cats, key=lambda c: c["title"].lower())}
-        for sunday, cats in sorted(weeks.items(), reverse=True)
+        for start, cats in sorted(periods.items(), reverse=True)
     ]}
 
 
@@ -138,30 +155,32 @@ async def digest_opens(pool: AsyncConnectionPool) -> dict[tuple[int, date], date
         return {(r["category_id"], r["week"]): r["opened_at"] for r in await cur.fetchall()}
 
 
-async def open_digest(pool: AsyncConnectionPool, category_id: int, week: date, now: datetime | None = None) -> None:
+async def open_digest(pool: AsyncConnectionPool, category_id: int, week: date, now: datetime | None = None,
+                      weeks: int = 2) -> None:
     """Record that a digest was opened, so the list shows it as read (032)."""
     async with pool.connection() as conn:
         await conn.execute(
             "INSERT INTO niceflux.digest_opens (category_id, week, opened_at) VALUES (%s, %s, %s) "
             "ON CONFLICT (category_id, week) DO UPDATE SET opened_at = EXCLUDED.opened_at",
-            (category_id, week_start(week), now or datetime.now(timezone.utc)),
+            (category_id, period_start(week, weeks), now or datetime.now(timezone.utc)),
         )
 
 
 async def digest(pool: AsyncConnectionPool, user_id: int, tz_name: str | None, category_id: int,
-                 week: date | None, now: datetime | None = None) -> dict | None:
-    """One category's digest for one week, grouped by blog. None if the category doesn't exist."""
+                 week: date | None, now: datetime | None = None, weeks: int = 2) -> dict | None:
+    """One category's digest for the period holding `week` (default: the current one), grouped by
+    blog. None if the category doesn't exist."""
     tz = zone(tz_name)
     now = now or datetime.now(timezone.utc)
-    this_week = week_start(now.astimezone(tz).date())
-    sunday = week_start(week) if week else this_week
+    current = period_start(now.astimezone(tz).date(), weeks)
+    start_day = period_start(week, weeks) if week else current
     feeds, _ = await _visible_feeds(pool, user_id)
     in_category = [f for f in feeds if f["category_id"] == category_id and f["layer"] in DIGEST_LAYERS]
     category = next((f["category_title"] for f in await miniflux_db.feeds(pool, user_id)
                      if f["category_id"] == category_id), None)
     if category is None:
         return None
-    start, end = week_bounds(sunday, tz)
+    start, end = period_bounds(start_day, weeks, tz)
     titles = {f["id"]: f["title"] for f in in_category}
     posts = await miniflux_db.posts_since(pool, user_id, list(titles), start, until=end)
     blogs: dict[int, dict] = {}
@@ -175,12 +194,10 @@ async def digest(pool: AsyncConnectionPool, user_id: int, tz_name: str | None, c
             card = cards.get(post["id"], {})
             post["image"] = card.get("image")
             post["preview"] = dek(card.get("preview"))
-    last_day = sunday + timedelta(days=6)
     return {
-        "category_id": category_id, "category": category, "week": sunday.isoformat(),
-        "label": week_label(sunday, this_week),
-        "range": f"{sunday.strftime('%b')} {sunday.day} – {last_day.strftime('%b')} {last_day.day}",
-        "partial": sunday == this_week,
+        "category_id": category_id, "category": category, "week": start_day.isoformat(),
+        "label": period_label(start_day, weeks), "range": period_label(start_day, weeks),
+        "partial": start_day == current,
         "blogs": list(blogs.values()),
     }
 
