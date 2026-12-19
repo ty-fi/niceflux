@@ -291,3 +291,47 @@ html:not(.nf-mode) .nf-nav { display: none; }
 .nf-line-more { display: block; padding: 6px 0 2px 26px; border: 0; background: none; font: inherit; font-size: .8125rem; font-weight: 500;
   color: var(--primary); cursor: pointer; }
 .nf-line-more:hover { text-decoration: underline; }
+
+/* ---- feed icons and the tier list (036) ---- */
+.nf-favicon { width: 100%; height: 100%; object-fit: contain; display: block; }
+.nf-seg { display: inline-flex; background: var(--muted); border-radius: 9999px; padding: 3px; margin: 4px 0 14px; }
+.nf-seg button { border: 0; background: none; font: inherit; font-size: .8125rem; color: var(--muted-foreground); padding: 4px 14px; border-radius: 9999px; cursor: pointer; }
+.nf-seg button[aria-selected="true"] { background: var(--foreground); color: var(--background); }
+.nf-tiers { display: flex; flex-direction: column; gap: 8px; }
+.nf-tier { display: flex; min-height: 60px; border: 1px solid var(--border); border-radius: .8rem; background: color-mix(in oklab, var(--muted) 35%, transparent); }
+.nf-tier.nf-drop { border-style: dashed; border-color: var(--primary); background: color-mix(in oklab, var(--primary) 8%, transparent); }
+.nf-tier-label { width: 128px; flex: none; padding: 10px 12px; border-right: 1px solid var(--border); display: flex; flex-direction: column; justify-content: center; }
+.nf-tier-label b { display: flex; align-items: center; gap: 6px; font-size: .875rem; }
+.nf-tier-label small { color: var(--muted-foreground); font-size: .7rem; margin-top: 2px; }
+.nf-tier-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.nf-dot-faves { background: #2563eb; } .nf-dot-following { background: #16a34a; } .nf-dot-background { background: #a3a3a3; }
+.nf-dot-stream { background: #f59e0b; } .nf-dot-paused { background: transparent; border: 1.5px solid #a3a3a3; }
+.nf-tier-tiles { flex: 1; padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; min-width: 0; }
+.nf-tier-empty { color: var(--muted-foreground); font-size: .75rem; padding: 10px 4px; opacity: .8; }
+.nf-tile { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 5px 10px 5px 6px; border: 1px solid var(--border); border-radius: .6rem;
+  background: var(--background); color: var(--foreground); font: inherit; font-size: .8125rem; font-weight: 500; cursor: grab; }
+.nf-tile:hover { border-color: color-mix(in oklab, var(--foreground) 25%, var(--border)); }
+.nf-tile:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.nf-tile .nf-feed-icon { width: 18px; height: 18px; }
+.nf-tile-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nf-tile-note { color: var(--muted-foreground); font-size: .7rem; }
+.nf-tile-hidden { opacity: .5; cursor: pointer; }
+.nf-tile.nf-dragging { opacity: .35; border-style: dashed; }
+.nf-squares-sm { gap: 2px; }
+.nf-squares-sm .nf-sq { width: 6px; height: 6px; border-radius: 1.5px; }
+.nf-tile-pop { position: fixed; z-index: 60; width: 290px; padding: 12px 14px; background: var(--popover, var(--background)); color: var(--foreground);
+  border: 1px solid var(--border); border-radius: .8rem; box-shadow: 0 8px 24px rgba(0, 0, 0, .15); font-size: .8125rem; display: flex; flex-direction: column; gap: 4px; }
+.nf-tile-pop b { font-size: .9375rem; }
+.nf-tile-layers { display: flex; flex-direction: column; margin: 6px -6px 0; }
+.nf-tile-layers button { display: flex; align-items: center; gap: 8px; padding: 6px; border: 0; border-radius: .5rem; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.nf-tile-layers button:hover { background: var(--muted); }
+.nf-tile-layers button.nf-on { font-weight: 600; }
+.nf-tile-layers button.nf-on::after { content: "✓"; margin-left: auto; }
+.nf-tile-actions { display: flex; gap: 14px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--border); }
+.nf-tile-actions button { border: 0; background: none; font: inherit; color: var(--primary); padding: 0; cursor: pointer; }
+.nf-tile-actions .nf-danger { color: #dc2626; }
+@media (max-width: 767px) {
+  .nf-tier { flex-direction: column; min-height: 0; }
+  .nf-tier-label { width: auto; border-right: 0; border-bottom: 1px solid var(--border); flex-direction: row; justify-content: space-between; align-items: center; padding: 8px 10px; }
+  .nf-tile-pop { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; border-radius: 1.1rem 1.1rem 0 0; padding: 16px 18px 28px; }
+}

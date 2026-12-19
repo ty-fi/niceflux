@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+
 import httpx
 
 USER_AGENT = "niceflux"
@@ -48,6 +50,19 @@ class MinifluxClient:
         resp = await self._client.get(f"/v1/entries/{entry_id}")
         resp.raise_for_status()
         return resp.json()
+
+    async def feed_icon(self, feed_id: int) -> tuple[str, bytes] | None:
+        """The feed's favicon as (media type, bytes), or None if Miniflux has none (036)."""
+        resp = await self._client.get(f"/v1/feeds/{feed_id}/icon")
+        if resp.status_code == 404:
+            return None
+        resp.raise_for_status()
+        body = resp.json()
+        data = body.get("data") or ""           # "image/png;base64,iVBOR..."
+        mime, _, encoded = data.partition(";base64,")
+        if not encoded:
+            return None
+        return (body.get("mime_type") or mime or "image/x-icon"), base64.b64decode(encoded)
 
     async def mark_read(self, entry_ids: list[int]) -> None:
         if not entry_ids:

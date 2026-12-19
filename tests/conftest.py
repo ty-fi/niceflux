@@ -101,6 +101,7 @@ class FakeMiniflux:
         self.calls: list[tuple[str, str, object]] = []
         self.other_users: dict[str, tuple[str, int]] = {}  # username -> (password, id)
         self.entries: dict[int, dict] = {}
+        self.icons: dict[int, dict] = {}  # feed id -> Miniflux's icon JSON
         self.down = False
         self.timezone = "UTC"
         self.tokens: dict[str, int] = {}  # extra API tokens -> user id (sign-in with a token, 026)
@@ -126,6 +127,9 @@ class FakeMiniflux:
             if self.other_users.get(username, (None,))[0] == password:
                 return httpx.Response(200, json={"id": self.other_users[username][1], "username": username})
             return httpx.Response(401, json={"error_message": "Access Unauthorized"})
+        if path.startswith("/v1/feeds/") and path.endswith("/icon"):
+            icon = self.icons.get(int(path.split("/")[3]))
+            return httpx.Response(200, json=icon) if icon else httpx.Response(404, json={"error_message": "not found"})
         if path.startswith("/v1/entries/") and request.method == "GET":
             entry = self.entries.get(int(path.rsplit("/", 1)[1]))
             return httpx.Response(200, json=entry) if entry else httpx.Response(404)

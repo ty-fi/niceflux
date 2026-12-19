@@ -31,6 +31,7 @@ log = logging.getLogger("niceflux")
 
 PREFIX = "/niceflux"
 RETRY_SECONDS = 60          # after a failed sync (Miniflux down, say), try again sooner than usual
+ICON_CACHE_SECONDS = 86400  # feed icons rarely change (036)
 REFRESH_MIN_SECONDS = 60    # a manual sync asks Miniflux to fetch at most once a minute (019)
 STATIC = resources.files("niceflux").joinpath("static")
 OVERLAY_TAGS = (f'<link rel="stylesheet" href="{PREFIX}/overlay.css">'
@@ -198,6 +199,7 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
     async def lifespan(app: FastAPI):
         app.state.pool = await db.open_pool(settings.database_url)
         await db.migrate(app.state.pool)
+        app.state.icons = {}  # feed id -> (fetched at, (media type, bytes) or None)
         app.state.miniflux = MinifluxClient(settings.miniflux_url, settings.miniflux_api_key,
                                             transport=miniflux_transport)
         app.state.runtime = Runtime()
@@ -385,6 +387,23 @@ def create_app(settings: Settings | None = None, *, miniflux_transport=None, htt
         body["squares"] = [p["how"] if p["read"] else "unread" for p in posts[:views.CURATE_RECENT_POSTS]]
         body["suggestion"] = None  # suggestions arrive in M4
         return body
+
+    @api.get("/feeds/{feed_id}/icon")
+    async def feed_icon(feed_id: int, request: Request):
+        """The feed's favicon from Miniflux, kept in memory for a day (036). 404 when there's none."""
+        cache: dict = request.app.state.icons
+        hit = cache.get(feed_id)
+        if hit is None or time.monotonic() - hit[0] > ICON_CACHE_SECONDS:
+            try:
+                icon = await request.app.state.miniflux.feed_icon(feed_id)
+            except httpx.HTTPError:
+                raise HTTPException(502, "couldn't fetch the icon from Miniflux")
+            hit = (time.monotonic(), icon)
+            cache[feed_id] = hit
+        if hit[1] is None:
+            raise HTTPException(404, "no icon")
+        media_type, content = hit[1]
+        return Response(content, media_type=media_type, headers={"Cache-Control": "private, max-age=86400"})
 
     @api.put("/feeds/{feed_id}/layer")
     async def put_layer(feed_id: int, body: LayerChange, request: Request):

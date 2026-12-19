@@ -234,5 +234,7 @@ async def curate(pool: AsyncConnectionPool, user_id: int, now: datetime | None =
             "posts_30d": counts.get(f["id"], {}).get("recent", 0),
             "recent": len(posts),
             "recent_read": sum(1 for p in posts if kinds.get(p["id"]) == "read"),
+            # The tier list's five squares (036), newest first, as in the feed strip (023).
+            "squares": [kinds.get(p["id"], "unread") if p["status"] == "read" else "unread" for p in posts[:5]],
         })
     return {"feeds": rows}

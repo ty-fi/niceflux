@@ -148,6 +148,7 @@ def test_curate_numbers_and_unsubscribe(miniflux, make_app):
 
     row = next(f for f in client.get("/niceflux/api/curate").json()["feeds"] if f["feed_id"] == feed)
     assert (row["posts_30d"], row["recent"], row["recent_read"]) == (1, 2, 1)
+    assert row["squares"] == ["read", "unread"]  # the tier list's squares, newest first (036)
 
     miniflux.delete_feed(other)  # what Miniflux does when the DELETE arrives
     assert client.delete(f"/niceflux/api/feeds/{other}").status_code == 200
@@ -192,3 +193,21 @@ async def test_history_pages(pool, miniflux):
     assert len(page1["posts"]) == views.HISTORY_PAGE and page1["more"] is True
     assert [p["title"] for p in page2["posts"]] == [f"p{i}" for i in range(views.HISTORY_PAGE, views.HISTORY_PAGE + 3)]
     assert page2["more"] is False
+
+
+def test_feed_icons_come_from_miniflux_and_are_cached(miniflux, make_app):
+    me = miniflux.user()
+    cat = miniflux.category(me)
+    feed = miniflux.feed(me, cat, "A")
+    bare = miniflux.feed(me, cat, "B")
+    fake = FakeMiniflux(me)
+    fake.icons[feed] = {"id": 1, "mime_type": "image/png", "data": "image/png;base64,iVBORw0KGgo="}
+    client = make_app(fake)
+    sign_in(client)
+
+    resp = client.get(f"/niceflux/api/feeds/{feed}/icon")
+    assert resp.status_code == 200 and resp.headers["content-type"] == "image/png"
+    assert resp.content == b"\x89PNG\r\n\x1a\n"
+    assert client.get(f"/niceflux/api/feeds/{bare}/icon").status_code == 404
+    client.get(f"/niceflux/api/feeds/{feed}/icon")
+    assert sum(1 for c in fake.calls if c[1] == f"/v1/feeds/{feed}/icon") == 1  # cached

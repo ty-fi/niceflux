@@ -15,6 +15,9 @@ const OFF_KEY = "niceflux:off";
 const MODE_KEY = "niceflux:mode";
 const LAST_MODE_KEY = "niceflux:last-mode";   // the niceflux view to return to from the Nextflux tab (034)
 const HISTORY_OPEN_KEY = "niceflux:history-open";
+const FEEDS_VIEW_KEY = "niceflux:feeds-view";  // Tiers or List on the settings window's Feeds page (036)
+const TIERS = [["faves", "Faves", "Every post on Home"], ["following", "Following", "One line on Home"],
+  ["background", "Background", "Digests only"], ["stream", "Stream", "Busy feeds, by day"], ["paused", "Paused", "Not fetched in Miniflux"]];
 const NAV = [["home", "Home", "home"], ["digests", "Digests", "digest"], ["stream", "Stream", "stream"]];
 const UNDO_MS = 5000;
 const LONG_PRESS_MS = 500;
@@ -476,6 +479,18 @@ function refreshHistorySoon() {
   historyTimer = setTimeout(() => loadHistory(), 1500);  // after Miniflux has the read
 }
 
+// A feed's favicon from Miniflux, through niceflux (036); the RSS icon if it has none.
+const noIcon = new Set();
+function feedIcon(feedId) {
+  const box = h("span", { class: "nf-feed-icon flex items-center shrink-0 justify-center w-5 h-5 p-0.5 bg-white shadow-custom rounded-sm" });
+  if (!feedId || noIcon.has(feedId)) { box.append(icon("rss", "size-3")); return box; }
+  box.append(h("img", {
+    class: "nf-favicon", src: `${API}/feeds/${feedId}/icon`, alt: "", loading: "lazy",
+    onerror: (e) => { noIcon.add(feedId); e.target.replaceWith(icon("rss", "size-3")); },
+  }));
+  return box;
+}
+
 function closeSheet() {
   const sheet = document.querySelector('[data-slot="sheet-content"]');
   if (sheet) document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -679,7 +694,7 @@ function card(post, blog) {
         h("div", { class: "card-meta flex items-start justify-between gap-1" },
           h("div", { class: "card-source flex items-center flex-1 gap-1 min-w-0" },
             h("div", { class: "card-source-content flex gap-1 items-center min-w-0" },
-              h("span", { class: "nf-feed-icon flex items-center shrink-0 justify-center w-5 h-5 p-0.5 bg-white shadow-custom rounded-sm" }, icon("rss", "size-3")),
+              feedIcon(post.feed_id || blog?.feed_id),
               h("span", { class: "card-source-title text-muted-foreground font-bold text-xs line-clamp-1" }, post.feed_title || blog?.title || ""))),
           h("div", { class: "card-time-wrapper flex items-center gap-1 text-xs text-muted-foreground" },
             h("span", { class: "card-time whitespace-nowrap" }, ago(post.published_at)))),
@@ -706,7 +721,7 @@ function followingLine(blog) {
     onkeydown: (e) => { if (e.key === "Enter" && latest) openPost({ ...latest, feed_id: blog.feed_id }, "home"); },
   },
     h("div", { class: "nf-line-top" },
-      h("span", { class: "nf-line-name" }, h("span", { class: "nf-feed-icon flex items-center shrink-0 justify-center w-5 h-5 p-0.5 bg-white shadow-custom rounded-sm" }, icon("rss", "size-3")),
+      h("span", { class: "nf-line-name" }, feedIcon(blog.feed_id),
         blog.title, blog.fave ? h("span", { class: "nf-star", title: "Fave" }, "★") : null),
       h("span", { class: "nf-line-age" }, latest ? shortAgo(latest.published_at) : ""),
       // Opens the line to show the blog's newest posts (035). Shown on hover, or always on a phone.
@@ -770,7 +785,7 @@ function digestPage(data, inColumn) {
     h("div", { class: "nf-page-sub" }, count ? `${count} post${count === 1 ? "" : "s"} from ${blogs.length} blog${blogs.length === 1 ? "" : "s"}` : ""),
     blogs.length ? blogs.map((b) => h("section", { class: "nf-page-blog" },
       h("h2", { class: "nf-page-blog-title" },
-        h("span", { class: "nf-feed-icon flex items-center shrink-0 justify-center w-5 h-5 p-0.5 bg-white shadow-custom rounded-sm" }, icon("rss", "size-3")),
+        feedIcon(b.feed_id),
         h("span", { role: "link", tabindex: 0, onclick: () => openFeed(b.feed_id) }, b.title)),
       b.posts.map((p) => story({ ...p, feed_title: b.title })))) : h("p", { class: "nf-empty" }, "Nothing in this digest."));
 }
@@ -1231,9 +1246,125 @@ async function sectionFeeds(body) {
     }));
   };
   drawList();
-  fill(body, h("h2", {}, "Feeds"), h("p", { class: "nf-muted" }, "Every feed in Miniflux, its layer, and how you've been reading it."),
-    h("div", { class: "nf-feeds-tools" }, filters, h("div", { class: "nf-sort-wrap" }, h("span", { class: "nf-muted" }, "Sort"), sortSelect, directionButton)),
-    list);
+  // Two views (036): Tiers, a row per layer with a draggable tile per feed, and List.
+  let view = "tiers";
+  try { view = localStorage.getItem(FEEDS_VIEW_KEY) || "tiers"; } catch { /* default */ }
+  const intro = h("p", { class: "nf-muted" });
+  const holder = h("div", {});
+  const tools = h("div", { class: "nf-feeds-tools" }, filters, h("div", { class: "nf-sort-wrap" }, h("span", { class: "nf-muted" }, "Sort"), sortSelect, directionButton));
+  const viewSwitch = h("div", { class: "nf-seg", role: "tablist", "aria-label": "Feeds view" });
+  const showView = (v) => {
+    view = v;
+    try { localStorage.setItem(FEEDS_VIEW_KEY, v); } catch { /* not remembered */ }
+    fill(viewSwitch, [["tiers", "Tiers"], ["list", "List"]].map(([id, label]) =>
+      h("button", { role: "tab", "aria-selected": String(id === view), onclick: () => showView(id) }, label)));
+    if (view === "tiers") {
+      intro.textContent = isPhone() || matchMedia("(hover: none)").matches
+        ? "Every feed in Miniflux and its layer. Tap a feed to move it."
+        : "Every feed in Miniflux and its layer. Drag a feed to another row to move it, or click it for more.";
+      fill(holder, feedTiers(data.feeds, () => sectionFeeds(body)));
+    } else {
+      intro.textContent = "Every feed in Miniflux, its layer, and how you've been reading it.";
+      drawList();
+      fill(holder, tools, list);
+    }
+  };
+  fill(body, h("h2", {}, "Feeds"), intro, viewSwitch, holder);
+  showView(view);
+}
+
+// ---- the tier list (036)
+
+function feedTiers(feeds, reload) {
+  const wrap = h("div", { class: "nf-tiers" });
+  let dragging = null;
+  const draw = () => {
+    fill(wrap, TIERS.map(([layer, label, what]) => {
+      const inRow = feeds.filter((f) => f.layer === layer)
+        .sort((a, b) => (a.hidden - b.hidden) || a.title.localeCompare(b.title));
+      const row = h("div", { class: "nf-tier", "data-layer": layer },
+        h("div", { class: "nf-tier-label" }, h("b", {}, h("span", { class: `nf-tier-dot nf-dot-${layer}` }), label), h("small", {}, what)),
+        h("div", { class: "nf-tier-tiles" },
+          inRow.length ? inRow.map(tile) : h("span", { class: "nf-tier-empty" },
+            layer === "paused" ? "Drop a feed here to pause it in Miniflux" : "No feeds")));
+      row.addEventListener("dragover", (e) => { if (dragging) { e.preventDefault(); row.classList.add("nf-drop"); } });
+      row.addEventListener("dragleave", (e) => { if (!row.contains(e.relatedTarget)) row.classList.remove("nf-drop"); });
+      row.addEventListener("drop", (e) => {
+        e.preventDefault();
+        row.classList.remove("nf-drop");
+        if (dragging) move(dragging, layer);
+      });
+      return row;
+    }));
+  };
+  const tile = (f) => {
+    const el = h("button", {
+      class: `nf-tile${f.hidden ? " nf-tile-hidden" : ""}`, draggable: f.hidden ? null : "true",
+      title: f.hidden ? `${f.title} · hidden in Miniflux` : f.title,
+      onclick: (e) => details(f, e.currentTarget),
+      onkeydown: (e) => {
+        if (f.hidden || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+        e.preventDefault();
+        const i = TIERS.findIndex(([l]) => l === f.layer) + (e.key === "ArrowUp" ? -1 : 1);
+        if (TIERS[i]) move(f, TIERS[i][0], true);
+      },
+    }, feedIcon(f.feed_id), h("span", { class: "nf-tile-name" }, f.title),
+      f.hidden ? h("span", { class: "nf-tile-note" }, "hidden") : h("span", { class: "nf-squares nf-squares-sm", "aria-hidden": "true" },
+        (f.squares || []).map((how) => h("i", { class: `nf-sq nf-sq-${how}` }))));
+    el.addEventListener("dragstart", (e) => { dragging = f; el.classList.add("nf-dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", f.title); });
+    el.addEventListener("dragend", () => { dragging = null; el.classList.remove("nf-dragging"); wrap.querySelectorAll(".nf-drop").forEach((r) => r.classList.remove("nf-drop")); });
+    return el;
+  };
+  const move = async (f, layer, refocus = false) => {
+    const previous = f.layer;
+    if (layer === previous || f.hidden) return;
+    if (layer === "paused" && !confirm(`Pause ${f.title} in Miniflux? It stops fetching new posts until you move it out of Paused.`)) return;
+    f.layer = layer;
+    draw();
+    try {
+      await api(`/feeds/${f.feed_id}/layer`, { method: "PUT", body: { layer } });
+      state.data = {};
+      toast(`${f.title} → ${LAYER_NAMES[layer]}`, { label: "Undo", run: () => move(f, previous) });
+    } catch (e) {
+      f.layer = previous;
+      draw();
+      report(e);
+    }
+    if (refocus) [...wrap.querySelectorAll(".nf-tile")].find((t) => t.title === f.title)?.focus();
+  };
+  // Click (or tap) a tile: its numbers, the layers, Open feed and Unsubscribe.
+  const details = (f, anchor) => {
+    document.querySelector(".nf-tile-pop")?.remove();
+    const facts = f.hidden ? `${f.category} · hidden in Miniflux; un-hide it there`
+      : [f.category, f.last_post_at ? `last posted ${ago(f.last_post_at)} ago` : "no posts in 6 months", `${f.posts_30d} in 30 days`].join(" · ");
+    const pop = h("div", { class: "nf-tile-pop", role: "dialog", "aria-label": f.title },
+      h("b", {}, f.title), h("div", { class: "nf-muted" }, facts),
+      f.recent ? h("div", { class: "nf-muted" }, `You read ${f.recent_read} of its last ${f.recent} posts, one at a time.`) : null,
+      f.hidden ? null : h("div", { class: "nf-tile-layers" }, TIERS.map(([layer, label]) => h("button", {
+        class: layer === f.layer ? "nf-on" : "", onclick: () => { pop.remove(); move(f, layer); },
+      }, h("span", { class: `nf-tier-dot nf-dot-${layer}` }), layer === "paused" ? "Pause in Miniflux…" : label))),
+      h("div", { class: "nf-tile-actions" },
+        h("button", { onclick: () => { pop.remove(); closeSettings(); openFeed(f.feed_id); } }, "Open feed"),
+        f.hidden ? null : h("button", { class: "nf-danger", onclick: async () => {
+          pop.remove();
+          if (!confirm(`Unsubscribe from ${f.title}? Miniflux deletes its posts too. This can't be undone.`)) return;
+          try { await api(`/feeds/${f.feed_id}`, { method: "DELETE" }); state.data = {}; toast(`Unsubscribed from ${f.title}`); reload(); }
+          catch (e) { report(e); }
+        } }, "Unsubscribe…")));
+    document.body.append(pop);  // not inside the window, which clips what overflows it
+    if (!matchMedia("(max-width: 767px)").matches) {
+      const a = anchor.getBoundingClientRect();
+      pop.style.left = `${Math.max(8, Math.min(a.left, innerWidth - pop.offsetWidth - 8))}px`;
+      const below = a.bottom + 6;
+      pop.style.top = `${below + pop.offsetHeight > innerHeight - 8 ? Math.max(8, a.top - 6 - pop.offsetHeight) : below}px`;
+    }
+    const close = () => { pop.remove(); document.removeEventListener("pointerdown", away, true); document.removeEventListener("keydown", esc, true); };
+    const away = (e) => { if (!pop.contains(e.target) && e.target !== anchor) close(); };
+    const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); anchor.focus(); } };
+    setTimeout(() => { document.addEventListener("pointerdown", away, true); document.addEventListener("keydown", esc, true); });
+  };
+  draw();
+  return wrap;
 }
 
 async function sectionSetup(body, { firstRun }) {
