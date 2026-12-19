@@ -52,7 +52,10 @@ html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item):not(
 /* Following: one line per blog. */
 .nf-line { padding: 8px; border-radius: .75rem; cursor: pointer; }
 .nf-line:hover, .nf-line.nf-selected { background: color-mix(in oklab, var(--popover) 70%, transparent); }
-.nf-line-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.nf-line-top { display: flex; align-items: center; gap: 8px; }
+.nf-line-top .nf-line-chev { margin-left: auto; }
+.nf-line-name .nf-line-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nf-line-name .nf-line-age { font-weight: 400; flex: none; }
 .nf-line-name { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: .9rem; min-width: 0; }
 .nf-line-age { color: var(--muted-foreground); font-size: .75rem; white-space: nowrap; }
 .nf-line-sub { color: var(--muted-foreground); font-size: .8125rem; padding-left: 26px; margin-top: 2px;

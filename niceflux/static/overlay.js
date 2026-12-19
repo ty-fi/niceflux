@@ -751,8 +751,8 @@ function followingLine(blog) {
   },
     h("div", { class: "nf-line-top" },
       h("span", { class: "nf-line-name" }, feedIcon(blog.feed_id),
-        blog.title, blog.fave ? h("span", { class: "nf-star", title: "Fave" }, "★") : null),
-      h("span", { class: "nf-line-age" }, latest ? shortAgo(latest.published_at) : ""),
+        h("span", { class: "nf-line-title" }, blog.title), blog.fave ? h("span", { class: "nf-star", title: "Fave" }, "★") : null,
+        latest ? h("span", { class: "nf-line-age" }, `· ${shortAgo(latest.published_at)}`) : null),  // the age follows the name
       // Opens the line to show the blog's newest posts (035). Shown on hover, or always on a phone.
       latest ? h("button", {
         class: "nf-line-chev", "aria-label": open ? `Close ${blog.title}` : `Show ${blog.title}'s newest posts`, "aria-expanded": String(!!open),
