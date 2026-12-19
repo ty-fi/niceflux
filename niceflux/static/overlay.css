@@ -237,9 +237,11 @@ html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item):not(
   text-transform: none; margin: 0; padding: 12px 0 6px; position: sticky; top: 0; z-index: 1; background: var(--nf-bg, var(--background)); }
 .nf-page-blog-title [role="link"] { cursor: pointer; }
 .nf-page-blog-title [role="link"]:hover { color: var(--foreground); }
-.nf-story { display: block; padding: 8px 10px; margin: 0 -10px; border-radius: .75rem; cursor: pointer; touch-action: pan-y; transition: transform .15s ease; }
+.nf-story { display: flex; align-items: center; gap: 14px; padding: 8px 10px; margin: 0 -10px; border-radius: .75rem; cursor: pointer; touch-action: pan-y; transition: transform .15s ease; }
 .nf-story:hover { background: color-mix(in oklab, var(--popover) 60%, transparent); }
-.nf-story-title { font-size: 1.0625rem; font-weight: 600; line-height: 1.35; margin: 0; }
+.nf-story-title { flex: 1; min-width: 0; font-size: 1.0625rem; font-weight: 600; line-height: 1.35; margin: 0; }
+.nf-story-thumb { flex: none; width: 72px; height: 48px; object-fit: cover; border-radius: .5rem; background: var(--muted); }  /* 037 */
+.nf-page-in-column .nf-story-thumb { width: 60px; height: 40px; }
 .nf-story.nf-read .nf-story-title { opacity: .55; }
 .nf-page-in-column .nf-story-title { font-size: 1rem; }
 .nf-page-in-column .nf-page-title { font-size: 1.4rem; }

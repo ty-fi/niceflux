@@ -825,7 +825,8 @@ function story(post) {
     onclick: () => openPost(post, "digest"),
     onkeydown: (e) => { if (e.key === "Enter") openPost(post, "digest"); },
   },
-    h("h3", { class: "nf-story-title" }, post.title || "(untitled)"));  // just the title (033)
+    h("h3", { class: "nf-story-title" }, post.title || "(untitled)"),  // the title (033)
+    post.image ? h("img", { class: "nf-story-thumb", src: post.image, alt: "", loading: "lazy", onerror: (e) => e.target.remove() }) : null);  // 037
   addPostGestures(el, post, null, "digest");
   return el;
 }
