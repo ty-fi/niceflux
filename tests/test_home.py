@@ -19,6 +19,7 @@ def test_home_layout(miniflux, make_app):
     stale = miniflux.feed(me, cat, "Old Fave")
     unread = miniflux.feed(me, cat, "Tidepool Letters")
     read = miniflux.feed(me, cat, "Overgrown Index")
+    behind = miniflux.feed(me, cat, "Sawdust")
     empty = miniflux.feed(me, cat, "Quiet Blog")
     for name in ("Background", "Stream", "Paused"):
         set_feed = miniflux.feed(me, cat, name)
@@ -34,6 +35,8 @@ def test_home_layout(miniflux, make_app):
     miniflux.entry(me, stale, title="Unread but fetched 9 days ago", published=ago(days=9))
     miniflux.entry(me, unread, title="Anemones", published=ago(days=3))
     miniflux.entry(me, read, title="Bookmarks", published=ago(hours=1), status="read")
+    miniflux.entry(me, behind, title="Finishing oils", published=ago(hours=4), status="read")
+    glue = miniflux.entry(me, behind, title="Glue-ups", published=ago(days=4))
 
     client = make_app(FakeMiniflux(me))
     for feed_id, layer in ((fave, "faves"), (caught_up, "faves"), (stale, "faves")):
@@ -50,7 +53,8 @@ def test_home_layout(miniflux, make_app):
         ("Pell's Almanac", ["Lighthouses", "Fog signals"])]
     assert home["faves"][0]["posts"][0]["id"] == newest
     assert [(b["title"], b["fave"], b["unread"]) for b in home["following"]] == [
-        ("Tidepool Letters", False, True),   # blogs with unread posts first, by latest post
+        ("Tidepool Letters", False, True),   # blogs with unread posts first, by their newest unread (043)
+        ("Sawdust", False, True),            # its newest post (4h) is read; it sorts by the unread one (4d)
         ("Old Fave", True, True),            # unread, but fetched before FAVES_DAYS: not in Faves
         ("Overgrown Index", False, False),   # then the rest by latest post
         ("Halfway Proof", True, False),      # a caught-up fave drops in here, marked ★
@@ -65,6 +69,9 @@ def test_home_layout(miniflux, make_app):
     assert [p["published_at"] for p in home["following"][0]["recent"]] == sorted(
         (p["published_at"] for p in home["following"][0]["recent"]), reverse=True)
     assert home["following"][0]["recent"][0] == home["following"][0]["latest"]
+    # The newest post is read: the line shows the newest unread one (043).
+    assert home["following"][1]["latest"]["id"] == glue
+    assert home["following"][1]["recent"][0]["title"] == "Finishing oils"
     assert home["needs_setup"] is False and home["synced_at"]
 
 

@@ -26,8 +26,9 @@ async def build_home(pool: AsyncConnectionPool, settings: Settings, user_id: int
 
     - A Faves blog shows its unread posts among its FAVES_RECENT_POSTS newest, if Miniflux fetched
       them within FAVES_DAYS. With none, it drops into Following, marked as a fave (★).
-    - Following: blogs with an unread post among their newest few first, then the rest (shown
-      faded), each by latest post. Blogs with no posts left in Miniflux's window go last.
+    - Following: blogs with an unread post among their newest few first, each showing and sorted by
+      its newest unread post (043); then the rest (shown faded), each by its newest post. Blogs with
+      no posts left in Miniflux's window go last.
     - Hidden, Paused, Background and Stream feeds aren't on Home.
     """
     now = now or datetime.now(timezone.utc)
@@ -54,11 +55,13 @@ async def build_home(pool: AsyncConnectionPool, settings: Settings, user_id: int
                     "posts": [_post(p) for p in showing],
                 })
                 continue
+        # The line's post: the newest unread one, or the newest if all are read (043).
+        shown = next((p for p in posts if p["status"] == "unread"), latest)
         following.append({
             "feed_id": feed["id"], "title": feed["title"],
             "fave": layers[feed["id"]] == "faves",
             "unread": any(p["status"] == "unread" for p in posts),
-            "latest": _post(latest) if latest else None,
+            "latest": _post(shown) if shown else None,
             "recent": [_post(p) for p in posts],  # newest first, shown when the line is opened (035)
         })
 
