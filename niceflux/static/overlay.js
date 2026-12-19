@@ -29,7 +29,7 @@ const LAYER_NAMES = { faves: "Faves", following: "Following", background: "Backg
 
 const state = {
   signedIn: false,
-  mode: null,            // null, or the niceflux view shown over Nextflux's column: home | digests | digest:<cat>:<week> | stream
+  mode: null,            // null, or the niceflux view shown over Nextflux's column: home | digests | digest:<cat>:<week> | stream | stream:<cat>
   data: {},              // last response per view
   pending: new Map(),    // dismisses waiting for Undo
   postMeta: new Map(),   // entry id -> {feed_id, layer, rating, feed_title}
@@ -41,6 +41,8 @@ const state = {
   openDigestCat: null,   // the Digests row opened to its recent weeks (039)
   digestMore: false,     // ...and whether "See more" was pressed
   openStory: null,       // the digest story opened to its preview (040)
+  openStreamFeeds: new Set(),  // feeds opened on a Stream category's page (041), kept within the Stream
+  streamMore: new Set(),       // ...and those showing their older posts too
   readeck: false,        // Readeck is set up: show its view (038)
   paused: false,
   stripOpen: false,
@@ -305,6 +307,7 @@ async function boot() {
 function setMode(mode) {
   if (mode !== state.mode) state.openLine = null;  // an opened Following line isn't kept (035)
   if (!(mode === "digests" || mode?.startsWith("digest:"))) { state.openDigestCat = null; state.digestMore = false; }  // kept within Digests (039)
+  if (!mode?.startsWith("stream")) { state.openStreamFeeds.clear(); state.streamMore.clear(); }  // kept within the Stream (041)
   state.mode = mode;
   if (mode) { sessionStorage.setItem(MODE_KEY, mode); sessionStorage.setItem(LAST_MODE_KEY, mode); }
   else sessionStorage.removeItem(MODE_KEY);
@@ -616,7 +619,7 @@ async function loadView(refresh) {
     let data;
     if (view === "home") data = await api("/home");
     else if (view === "digests") data = await api("/digests");
-    else if (view === "stream") data = await api("/stream");
+    else if (view === "stream") data = state.data.stream = await api("/stream");  // the list and each category's page (041)
     else if (view === "readeck") data = await api("/readeck");
     else if (view === "digest") {
       const [, cat, week] = mode.split(":");
@@ -801,6 +804,7 @@ function followingLine(blog) {
 // with the open one highlighted, and draws the digest itself as a page in the reader pane (030).
 function renderColumn(view, data) {
   if (view === "digest") return isPhone() ? digestPage(data, true) : renderDigests(state.data.digests || { weeks: [] });
+  if (view === "stream" && streamCat() && isPhone()) return streamPage(data, streamCat(), true);
   return { home: renderHome, digests: renderDigests, stream: renderStream, readeck: renderReadeck }[view](data);
 }
 
@@ -931,11 +935,12 @@ function storyPreview(post) {
         age ? (age === "just now" ? age : `${age} ago`) : null].filter(Boolean).join(" · "))));
 }
 
-// On desktop, the open digest is a page in Nextflux's reader pane, until a story is opened there.
+// On desktop, the open digest, or Stream category (041), is a page in Nextflux's reader pane, until a
+// story is opened there.
 function ensureDigestPage(redraw = false) {
   const reader = document.querySelector("#reader");
   let page = reader?.querySelector(":scope > .nf-digest-page");
-  const data = state.mode?.startsWith("digest:") ? state.data[state.mode] : null;
+  const data = state.mode?.startsWith("digest:") || streamCat() ? state.data[state.mode] : null;
   const show = data && !isPhone() && !/\/article\//.test(location.pathname);
   if (!show) { page?.remove(); return; }
   if (page && page.dataset.mode === state.mode && !redraw) return;
@@ -946,7 +951,7 @@ function ensureDigestPage(redraw = false) {
   }
   page.dataset.mode = state.mode;
   const keep = page.scrollTop;
-  fill(page, digestPage(data, false));
+  fill(page, streamCat() ? streamPage(data, streamCat(), false) : digestPage(data, false));
   page.scrollTop = page.dataset.mode === state.mode ? keep : 0;
 }
 
@@ -975,26 +980,111 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && state.mode === "readeck") loadView(true);
 });
 
-function renderStream(data) {
-  const posts = data.posts.filter((p) => !isPending(p.id));
-  if (!posts.length) {
-    return h("div", { class: "nf-empty" }, data.feeds ? "Nothing in the Stream right now." : "No feeds are in the Stream. Move busy feeds there in niceflux's settings (⚙).");
-  }
-  return posts.map((p) => postRow(p, "stream", true));
+// ---- Stream (041): one row per category; each opens a page of its feeds, each feed opening to its
+// posts of the last STREAM_DAYS, grouped by day.
+const STREAM_SHOWN = 10;
+
+function streamCat() {
+  const m = state.mode?.match(/^stream:(\d+)$/);
+  return m ? Number(m[1]) : null;
 }
 
-function postRow(post, source, showFeed) {
+const allRead = (posts) => posts.every((p) => isRead(p));
+
+function renderStream(data) {
+  if (!data.categories.length) {
+    return h("div", { class: "nf-empty" }, data.feeds ? "Nothing in the Stream right now." : "No feeds are in the Stream. Move busy feeds there in niceflux's settings (⚙).");
+  }
+  return data.categories.map((cat) => {
+    const open = () => openStreamCategory(cat.category_id);
+    const selected = streamCat() === cat.category_id;
+    return h("div", {
+      class: `nf-line nf-dcat${allRead(cat.feeds.flatMap((f) => f.posts)) && !selected ? " nf-faded" : ""}${selected ? " nf-selected" : ""}`,
+      tabindex: 0, onclick: open, onkeydown: (e) => { if (e.key === "Enter") open(); },
+    }, h("div", { class: "nf-line-top" },
+      h("span", { class: "nf-line-name" }, h("span", { class: "nf-line-title" }, cat.title),
+        h("span", { class: "nf-line-age" }, `· ${ago(cat.latest_at)}`))));
+  });
+}
+
+function openStreamCategory(id) {
+  setMode(`stream:${id}`);
+  // The page is drawn where the reader is; a post left open there would hide it (030).
+  if (/\/article\//.test(location.pathname)) navigate("/");
+}
+
+// Toggling a feed or "Show older" redraws the page wherever it is.
+function redrawPage() {
+  if (isPhone()) rerender();
+  else ensureDigestPage(true);
+}
+
+function streamPage(data, catId, inColumn) {
+  const cat = data.categories.find((c) => c.category_id === catId);
+  const days = `last ${data.days} day${data.days === 1 ? "" : "s"}`;
+  return h("article", { class: `nf-page nf-stream-page${inColumn ? " nf-page-in-column" : ""}` },
+    inColumn ? h("button", { class: "nf-back", onclick: () => setMode("stream") }, icon("back"), "Stream") : null,
+    h("div", { class: "nf-page-kicker" }, `Stream · ${days}`),
+    h("h1", { class: "nf-page-title" }, cat?.title || "Stream"),
+    h("div", { class: "nf-page-sub" }, cat ? `${cat.feeds.length} feed${cat.feeds.length === 1 ? "" : "s"}` : ""),
+    cat ? cat.feeds.map(streamFeed) : h("p", { class: "nf-empty" }, `Nothing here from the ${days}.`));
+}
+
+function streamFeed(feed) {
+  const open = state.openStreamFeeds.has(feed.feed_id);
+  const posts = feed.posts.filter((p) => !isPending(p.id));
+  const toggle = () => {
+    if (open) { state.openStreamFeeds.delete(feed.feed_id); state.streamMore.delete(feed.feed_id); }
+    else state.openStreamFeeds.add(feed.feed_id);
+    redrawPage();
+  };
+  const shown = open ? posts.slice(0, state.streamMore.has(feed.feed_id) ? posts.length : STREAM_SHOWN) : [];
+  const groups = [];
+  for (const p of shown) {
+    const label = dayLabel(p.published_at);
+    if (groups.at(-1)?.label !== label) groups.push({ label, posts: [] });
+    groups.at(-1).posts.push(p);
+  }
+  return h("section", { class: `nf-sfeed${open ? " nf-open" : ""}` },
+    h("div", {
+      class: `nf-sfeed-head${allRead(posts) && !open ? " nf-faded" : ""}`, role: "button", tabindex: 0,
+      "aria-expanded": String(open), onclick: toggle, onkeydown: (e) => { if (e.key === "Enter") toggle(); },
+    },
+      feedIcon(feed.feed_id),
+      h("span", { class: "nf-sfeed-title" }, feed.title),
+      h("span", { class: "nf-line-age" }, `· ${ago(feed.latest_at)}`),
+      h("span", { class: "nf-sfeed-chev" }, icon("chevron", "size-3.5"))),
+    open ? h("div", { class: "nf-sfeed-posts" },
+      groups.map((g) => [h("div", { class: "nf-sfeed-day" }, g.label), g.posts.map(streamPost)]),
+      shown.length < posts.length ? h("button", {
+        class: "nf-line-more", onclick: () => { state.streamMore.add(feed.feed_id); redrawPage(); },
+      }, "Show older") : null) : null);
+}
+
+function streamPost(post) {
+  const age = ago(post.published_at);
   const el = h("div", {
-    class: `nf-row${isRead(post) ? " nf-read" : ""}`, "data-nf-post": post.id, tabindex: 0,
-    onclick: () => openPost(post, source),
-    onkeydown: (e) => { if (e.key === "Enter") openPost(post, source); },
+    class: `nf-spost${isRead(post) ? " nf-read" : ""}`, "data-nf-post": post.id, tabindex: 0,
+    onclick: () => openPost(post, "stream"),
+    onkeydown: (e) => { if (e.key === "Enter") openPost(post, "stream"); },
   },
-    h("div", { class: "nf-row-meta" },
-      showFeed ? h("span", { class: "nf-row-feed" }, post.feed_title) : h("span", {}, post.reading_time ? `${post.reading_time} min` : ""),
-      h("span", {}, ago(post.published_at))),
-    h("div", { class: "nf-row-title" }, post.title || "(untitled)"));
-  addPostGestures(el, post, null, source);
+    h("div", { class: "nf-spost-body" },
+      h("h3", { class: "nf-spost-title" }, post.title || "(untitled)"),
+      post.preview ? h("p", { class: "nf-spost-dek" }, post.preview) : null,
+      h("div", { class: "nf-spost-meta" }, [post.reading_time ? `${post.reading_time} min` : null, age].filter(Boolean).join(" · "))),
+    post.image ? h("img", { class: "nf-story-thumb nf-spost-thumb", src: post.image, alt: "", loading: "lazy", onerror: (e) => e.target.remove() }) : null);
+  addPostGestures(el, post, null, "stream");
   return el;
+}
+
+// Today, Yesterday, then weekday names; a date for anything a week old or more.
+function dayLabel(iso) {
+  const d = new Date(iso);
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 86400000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return d.toLocaleString("en", { weekday: "long" });
+  return d.toLocaleString("en", { weekday: "short", month: "short", day: "numeric" });
 }
 
 // ---- opening posts in Nextflux's reader

@@ -40,15 +40,34 @@ async def _visible_feeds(pool: AsyncConnectionPool, user_id: int) -> tuple[list[
     return feeds, layers
 
 
-# ---------------------------------------------------------------- Stream (004, 017)
+# ---------------------------------------------------------------- Stream (004, 017, 041)
 
 async def stream(pool: AsyncConnectionPool, settings: Settings, user_id: int, now: datetime | None = None) -> dict:
+    """The last `STREAM_DAYS` of Stream posts, by category, then by feed (041). Categories and feeds
+    are sorted by their newest post; feeds without posts in the window are left out."""
     now = now or datetime.now(timezone.utc)
     feeds, _ = await _visible_feeds(pool, user_id)
-    stream_feeds = [f for f in feeds if f["layer"] == "stream"]
-    titles = {f["id"]: f["title"] for f in stream_feeds}
-    posts = await miniflux_db.posts_since(pool, user_id, list(titles), now - timedelta(days=settings.stream_days))
-    return {"posts": [post_json(p, titles) for p in posts], "feeds": len(stream_feeds), "days": settings.stream_days}
+    stream_feeds = {f["id"]: f for f in feeds if f["layer"] == "stream"}
+    posts = await miniflux_db.posts_since(pool, user_id, list(stream_feeds), now - timedelta(days=settings.stream_days))
+    cards = await miniflux_db.post_cards(pool, user_id, [p["id"] for p in posts])
+    categories: dict[int, dict] = {}
+    for p in posts:  # newest first, so categories and feeds come out by their newest post
+        f = stream_feeds[p["feed_id"]]
+        cat = categories.setdefault(f["category_id"], {
+            "category_id": f["category_id"], "title": f["category_title"],
+            "latest_at": p["published_at"].isoformat(), "feeds": {}})
+        feed = cat["feeds"].setdefault(f["id"], {
+            "feed_id": f["id"], "title": f["title"], "latest_at": p["published_at"].isoformat(), "posts": []})
+        post = post_json(p, {f["id"]: f["title"]})
+        card = cards.get(p["id"], {})
+        post["image"] = card.get("image")
+        post["preview"] = dek(card.get("preview"))
+        feed["posts"].append(post)
+    out = []
+    for cat in categories.values():
+        cat["feeds"] = list(cat["feeds"].values())
+        out.append(cat)
+    return {"categories": out, "feeds": len(stream_feeds), "days": settings.stream_days}
 
 
 async def stream_line(pool: AsyncConnectionPool, user_id: int) -> dict | None:

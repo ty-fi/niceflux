@@ -69,17 +69,11 @@ html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item):not(
 .nf-digest-title { font-weight: 600; font-size: 1rem; margin-top: 6px; }
 .nf-digest-head .nf-muted { font-size: .75rem; }
 .nf-back { display: inline-flex; align-items: center; gap: 2px; border: 0; background: none; color: var(--muted-foreground); font-size: .8125rem; cursor: pointer; padding: 0; }
-.nf-row { padding: 8px; border-radius: .75rem; cursor: pointer; touch-action: pan-y; transition: transform .15s ease; }
-.nf-row:hover, .nf-row.nf-selected { background: color-mix(in oklab, var(--popover) 70%, transparent); }
-.nf-row-meta { display: flex; justify-content: space-between; gap: 8px; color: var(--muted-foreground); font-size: .75rem; }
-.nf-row-feed { font-weight: 700; }
-.nf-row-title { font-weight: 600; font-size: .9375rem; margin-top: 2px; }
-.nf-row.nf-read .nf-row-title { color: var(--muted-foreground); font-weight: 500; }
 .nf-card.nf-read .card-title, .nf-card.nf-read .card-preview, .nf-card.nf-read .card-image { opacity: .55; }
 .nf-card { touch-action: pan-y; transition: transform .15s ease; }
 .nf-swiping { transition: none !important; }
 @media (hover: none) {
-  .nf-card, .nf-row, .nf-line { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  .nf-card, .nf-line { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
 }
 
 /* The floating bar: Home · Digests · Stream (024). */
@@ -253,7 +247,31 @@ html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item):not(
 .nf-page-in-column .nf-page-title { font-size: 1.4rem; }
 /* In the column the scroller has 4px of top padding; pin the name over it so nothing shows above. */
 .nf-page-in-column .nf-page-blog-title { top: -4px; }
-@media (hover: none) { .nf-story { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } }
+/* ---- a Stream category as a page (041) ---- */
+.nf-sfeed { border-bottom: 1px solid var(--border); }
+.nf-sfeed:last-child { border-bottom: 0; }
+.nf-sfeed-head { display: flex; align-items: center; gap: 10px; padding: 11px 10px; margin: 0 -10px; border-radius: .75rem; cursor: pointer; }
+.nf-sfeed-head.nf-faded { opacity: .5; }
+.nf-sfeed-head:hover { background: color-mix(in oklab, var(--popover) 60%, transparent); }
+.nf-sfeed-head .nf-feed-icon { flex: none; }
+.nf-sfeed-title { font-size: 1rem; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nf-sfeed-chev { margin-left: auto; display: inline-flex; color: var(--muted-foreground); transition: transform .15s ease; }
+.nf-sfeed.nf-open .nf-sfeed-chev { transform: rotate(180deg); }
+.nf-sfeed-posts { padding: 0 0 10px 30px; }
+.nf-sfeed-posts .nf-line-more { padding-left: 0; }
+.nf-sfeed-day { color: var(--muted-foreground); font-size: .6875rem; letter-spacing: .08em; text-transform: uppercase; padding: 10px 0 4px; }
+.nf-spost { display: flex; align-items: flex-start; gap: 14px; padding: 8px 10px; margin: 0 -10px; border-radius: .75rem; cursor: pointer; touch-action: pan-y; transition: transform .15s ease; }
+.nf-spost:hover { background: color-mix(in oklab, var(--popover) 60%, transparent); }
+.nf-spost-body { flex: 1; min-width: 0; }
+.nf-spost-title { font-size: .975rem; font-weight: 600; line-height: 1.35; margin: 0; }
+.nf-spost-dek { margin: 3px 0 0; font-size: .85rem; line-height: 1.4; color: var(--muted-foreground);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.nf-spost-meta { margin-top: 4px; font-size: .75rem; color: var(--muted-foreground); }
+.nf-spost.nf-read .nf-spost-title, .nf-spost.nf-read .nf-spost-dek { opacity: .55; }
+.nf-spost-thumb { width: 88px; height: 60px; }
+.nf-page-in-column .nf-spost-thumb { width: 64px; height: 44px; }
+.nf-page-in-column .nf-sfeed-posts { padding-left: 0; }
+@media (hover: none) { .nf-story, .nf-spost { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } }
 
 /* ---- sidebar tabs and History (034) ---- */
 .nf-tabs { display: flex; align-items: flex-end; gap: 2px; padding: 4px 6px 0 10px; border-bottom: 1px solid var(--sidebar-border, var(--border)); }

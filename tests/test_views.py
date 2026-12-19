@@ -12,23 +12,35 @@ def set_layer(miniflux, feed_id, layer):
     miniflux.conn.execute("UPDATE niceflux.feeds SET layer = %s WHERE miniflux_feed_id = %s", (layer, feed_id))
 
 
-def test_stream_shows_recent_posts_from_stream_feeds(miniflux, make_app):
+def test_stream_shows_recent_posts_from_stream_feeds_by_category(miniflux, make_app):
     me = miniflux.user()
-    cat = miniflux.category(me)
-    wire = miniflux.feed(me, cat, "Wire Desk")
-    blog = miniflux.feed(me, cat, "A Blog")
+    news = miniflux.category(me, "News")
+    tech = miniflux.category(me, "Tech")
+    wire = miniflux.feed(me, news, "Wire Desk")
+    ledger = miniflux.feed(me, news, "Ledger")
+    gadget = miniflux.feed(me, tech, "Gadget Hourly")
+    quiet = miniflux.feed(me, tech, "Quiet Wire")
+    blog = miniflux.feed(me, news, "A Blog")
     fresh = miniflux.entry(me, wire, title="fresh", published=ago(hours=2))
-    miniflux.entry(me, wire, title="read one", published=ago(hours=3), status="read")
-    miniflux.entry(me, wire, title="too old", published=ago(days=3))
-    miniflux.entry(me, blog, title="not stream", published=ago(hours=1))
+    miniflux.entry(me, wire, title="read one", published=ago(days=5), status="read")
+    miniflux.entry(me, ledger, title="ledger", published=ago(hours=1))
+    miniflux.entry(me, gadget, title="gadget", published=ago(hours=3))
+    miniflux.entry(me, quiet, title="too old", published=ago(days=8))  # past STREAM_DAYS (7, 041)
+    miniflux.entry(me, blog, title="not stream", published=ago(minutes=5))
     client = make_app(FakeMiniflux(me))
     sign_in(client)
-    set_layer(miniflux, wire, "stream")
+    for feed in (wire, ledger, gadget, quiet):
+        set_layer(miniflux, feed, "stream")
 
     data = client.get("/niceflux/api/stream").json()
-    assert [(p["title"], p["read"], p["feed_title"]) for p in data["posts"]] == [
-        ("fresh", False, "Wire Desk"), ("read one", True, "Wire Desk")]
-    assert data["posts"][0]["id"] == fresh
+    assert data["days"] == 7 and data["feeds"] == 4
+    assert [c["title"] for c in data["categories"]] == ["News", "Tech"]  # by newest post
+    news_cat = data["categories"][0]
+    assert [f["title"] for f in news_cat["feeds"]] == ["Ledger", "Wire Desk"]
+    assert [(p["title"], p["read"]) for p in news_cat["feeds"][1]["posts"]] == [("fresh", False), ("read one", True)]
+    assert news_cat["feeds"][1]["posts"][0]["id"] == fresh
+    assert {"image", "preview"} <= set(news_cat["feeds"][1]["posts"][0])
+    assert [f["title"] for f in data["categories"][1]["feeds"]] == ["Gadget Hourly"]  # Quiet Wire: nothing in the window
 
 
 async def test_digest_weeks_run_sunday_to_saturday_in_the_users_timezone(pool, miniflux):

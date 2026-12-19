@@ -29,7 +29,7 @@ class Settings:
     overlay: bool = True                    # NICEFLUX_OVERLAY=off: a pure pass-through
     faves_recent_posts: int = 3
     faves_days: int = 7
-    stream_days: int = 2
+    stream_days: int = 7  # 041
     host: str = "0.0.0.0"
     port: int = 8000
     readeck_url: str | None = None           # Readeck as the browser reaches it (038)
@@ -49,7 +49,7 @@ class Settings:
             overlay=(_str("NICEFLUX_OVERLAY", "on") or "on").lower() not in ("off", "0", "false", "no"),
             faves_recent_posts=_int("FAVES_RECENT_POSTS", 3),
             faves_days=_int("FAVES_DAYS", 7),
-            stream_days=_int("STREAM_DAYS", 2),
+            stream_days=_int("STREAM_DAYS", 7),
             host=_str("HOST", "0.0.0.0"),
             port=_int("PORT", 8000),
             readeck_url=_url("READECK_URL"),
