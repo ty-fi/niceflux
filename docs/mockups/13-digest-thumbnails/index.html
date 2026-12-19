@@ -1,0 +1,75 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>13 Digest thumbnails</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; background: #d9d9d9; color: #111; padding: 28px; width: 1460px; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .intro { color: #444; font-size: 14px; margin-bottom: 22px; }
+  .row { display: flex; gap: 30px; align-items: flex-start; }
+  .opt { width: 690px; }
+  .olabel { font-weight: 700; font-size: 17px; margin-bottom: 4px; }
+  .osub { color: #444; font-size: 13.5px; margin-bottom: 12px; min-height: 38px; }
+  .page { background: #fff; border-radius: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.15); padding: 30px 40px 24px; }
+  .kick { color: #888; font-size: 13px; } .title { font-size: 26px; font-weight: 600; margin: 4px 0 2px; } .sub { color: #999; font-size: 13px; padding-bottom: 14px; border-bottom: 1px solid #eee; }
+  .blog { padding: 8px 0 6px; border-bottom: 1px solid #eee; }
+  .bname { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #777; padding: 12px 0 6px; }
+  .fav { width: 18px; height: 18px; border-radius: 4px; }
+  .story { display: flex; align-items: center; gap: 14px; padding: 8px 10px; margin: 0 -10px; border-radius: 10px; }
+  .story .t { flex: 1; font-size: 17px; font-weight: 600; line-height: 1.35; }
+  .story.read .t { opacity: .55; }
+  .thumb { flex: none; border-radius: 8px; background-size: cover; }
+  .A .thumb { width: 44px; height: 44px; }
+  .B .thumb { width: 72px; height: 48px; }
+  .A .none { width: 44px; height: 44px; }
+  .new { outline: 3px solid #e8590c; outline-offset: 1px; }
+  .notes { margin-top: 26px; background: #fff; border-radius: 10px; padding: 14px 16px; font-size: 13.5px; color: #333; }
+  .notes li { margin: 3px 0 3px 18px; }
+</style></head><body>
+<h1>13 · Thumbnails on a digest page</h1>
+<p class="intro">Each story gets a small thumbnail: the post's first image (HTTPS only), the same one Home's Faves cards use. Posts without an image show none. Titles stay as they are (033).</p>
+<div class="row">
+  <div class="opt A">
+    <div class="olabel">A · Square, on the left</div>
+    <div class="osub">Titles line up behind the images; a post without an image keeps the gap, so titles stay in one column.</div>
+    <div class="page">
+      <div class="kick">This week · Dec 13 – Dec 19 · still filling up</div><div class="title">Making</div><div class="sub">14 posts from 2 blogs</div>
+      <div class="blog">
+        <div class="bname"><span class="fav" style="background:#4d7c0f"></span>Sawdust</div>
+        <div class="story"><span class="thumb new" style="background:linear-gradient(135deg,#c8a165,#7a5230)"></span><span class="t">Glue-ups without clamps</span></div>
+        <div class="story read"><span class="thumb new" style="background:linear-gradient(135deg,#9cb7c9,#3d5a6c)"></span><span class="t">A better jig for dovetails, and why the first three failed</span></div>
+        <div class="story"><span class="none"></span><span class="t">Notes from the lumber yard</span></div>
+        <div class="story"><span class="thumb new" style="background:linear-gradient(135deg,#d9c4a0,#8c6e45)"></span><span class="t">Finishing oils, compared</span></div>
+      </div>
+      <div class="blog" style="border:0">
+        <div class="bname"><span class="fav" style="background:#7c3aed"></span>Pell's Almanac</div>
+        <div class="story"><span class="thumb new" style="background:linear-gradient(135deg,#a3b8d9,#40557a)"></span><span class="t">The almanac's December tables</span></div>
+        <div class="story"><span class="none"></span><span class="t">Fog signals of the northern coast</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="opt B">
+    <div class="olabel">B · Wider, on the right</div>
+    <div class="osub">Titles start at the left edge as now; the image trails each one. A post without an image just has a full-width title.</div>
+    <div class="page">
+      <div class="kick">This week · Dec 13 – Dec 19 · still filling up</div><div class="title">Making</div><div class="sub">14 posts from 2 blogs</div>
+      <div class="blog">
+        <div class="bname"><span class="fav" style="background:#4d7c0f"></span>Sawdust</div>
+        <div class="story"><span class="t">Glue-ups without clamps</span><span class="thumb new" style="background:linear-gradient(135deg,#c8a165,#7a5230)"></span></div>
+        <div class="story read"><span class="t">A better jig for dovetails, and why the first three failed</span><span class="thumb new" style="background:linear-gradient(135deg,#9cb7c9,#3d5a6c)"></span></div>
+        <div class="story"><span class="t">Notes from the lumber yard</span></div>
+        <div class="story"><span class="t">Finishing oils, compared</span><span class="thumb new" style="background:linear-gradient(135deg,#d9c4a0,#8c6e45)"></span></div>
+      </div>
+      <div class="blog" style="border:0">
+        <div class="bname"><span class="fav" style="background:#7c3aed"></span>Pell's Almanac</div>
+        <div class="story"><span class="t">The almanac's December tables</span><span class="thumb new" style="background:linear-gradient(135deg,#a3b8d9,#40557a)"></span></div>
+        <div class="story"><span class="t">Fog signals of the northern coast</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="notes"><b>Either way</b><ul>
+  <li>Read stories fade the title, not the image.</li>
+  <li>An image that fails to load disappears (as on Home's cards).</li>
+  <li>On a phone the same, slightly smaller.</li>
+</ul></div>
+</body></html>
