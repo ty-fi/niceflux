@@ -765,11 +765,20 @@ function card(post, blog) {
   return el;
 }
 
+// The line's post (043): the newest unread of the blog's recent posts, or its newest if none are.
+// Posts dismissed here are skipped at once, so a swiped line moves on to the next unread (044).
+function shownPost(blog) {
+  const recent = blog.recent || [];
+  const next = recent.find((p) => !p.read && !isPending(p.id));
+  if (next) return { latest: next, unread: true };
+  return recent.length ? { latest: recent[0], unread: false } : { latest: blog.latest, unread: blog.unread };
+}
+
 function followingLine(blog) {
-  const latest = blog.latest;
+  const { latest, unread } = shownPost(blog);
   const open = state.openLine === blog.feed_id && latest;
   const el = h("div", {
-    class: `nf-line${blog.unread || open ? "" : " nf-faded"}${latest ? "" : " nf-quiet"}${open ? " nf-open" : ""}`,
+    class: `nf-line${unread || open ? "" : " nf-faded"}${latest ? "" : " nf-quiet"}${open ? " nf-open" : ""}`,
     "data-nf-post": latest?.id, tabindex: latest ? 0 : null,
     onclick: () => latest && openPost({ ...latest, feed_id: blog.feed_id }, "home"),
     onkeydown: (e) => { if (e.key === "Enter" && latest) openPost({ ...latest, feed_id: blog.feed_id }, "home"); },
@@ -786,11 +795,16 @@ function followingLine(blog) {
     open ? null : h("div", { class: "nf-line-sub" }, latest ? latest.title : "nothing in 6 months"),
     open ? h("div", { class: "nf-line-posts" },
       (blog.recent || []).map((p) => h("div", {
-        class: `nf-line-post${isRead(p) ? " nf-read" : ""}`, "data-nf-post": p.id, tabindex: 0,
+        class: `nf-line-post${isRead(p) || isPending(p.id) ? " nf-read" : ""}`, "data-nf-post": p.id, tabindex: 0,
         onclick: (e) => { e.stopPropagation(); openPost({ ...p, feed_id: blog.feed_id }, "home"); },
         onkeydown: (e) => { if (e.key === "Enter") { e.stopPropagation(); openPost({ ...p, feed_id: blog.feed_id }, "home"); } },
       }, h("span", { class: "nf-line-post-title" }, p.title || "(untitled)"), h("span", { class: "nf-line-age" }, shortAgo(p.published_at)))),
       h("button", { class: "nf-line-more", onclick: (e) => { e.stopPropagation(); openFeed(blog.feed_id); } }, `More from ${blog.title} →`)) : null);
+  // A closed line acts like a post row: swipe or the menu dismisses the post it shows (044).
+  if (latest && !open) {
+    addPostGestures(el, latest, { feed_id: blog.feed_id, title: blog.title, posts: blog.recent || [] }, "home");
+    return el;
+  }
   el.addEventListener("contextmenu", (e) => {
     e.preventDefault();
     openMenu([{ label: "Open feed", run: () => openFeed(blog.feed_id) }], e.clientX, e.clientY);

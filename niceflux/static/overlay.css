@@ -70,7 +70,7 @@ html.nf-mode [data-sidebar="menu-button"][data-active="true"]:not(.nf-item):not(
 .nf-digest-head .nf-muted { font-size: .75rem; }
 .nf-back { display: inline-flex; align-items: center; gap: 2px; border: 0; background: none; color: var(--muted-foreground); font-size: .8125rem; cursor: pointer; padding: 0; }
 .nf-card.nf-read .card-title, .nf-card.nf-read .card-preview, .nf-card.nf-read .card-image { opacity: .55; }
-.nf-card { touch-action: pan-y; transition: transform .15s ease; }
+.nf-card, .nf-line { touch-action: pan-y; transition: transform .15s ease; }
 .nf-swiping { transition: none !important; }
 @media (hover: none) {
   .nf-card, .nf-line { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
