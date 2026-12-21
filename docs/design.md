@@ -42,7 +42,7 @@ argues this is the core design failure:
 | Reading | In Nextflux's reader. 👍/☹ join its toolbar; the feed's layer is a chip by the feed's name. | 021, 025 |
 | Signals | Plain counts: reads, skips (dismisses and bulk reads), 👍/☹. No engagement score. | 006–010 |
 | Suggestions | niceflux suggests, you approve. Nothing moves without a tap. | 006 |
-| Dismissing | In niceflux's lists: a right-click / long-press menu in Nextflux's style, plus swipe on a phone, with Undo. | 029 |
+| Dismissing | In niceflux's lists: a right-click / long-press menu in Nextflux's style, plus swipe on a phone, with Undo. Following lines dismiss the post they show. | 029, 044 |
 | A feed's page | Nextflux's feed view, with a niceflux strip: the layer and the reading record. | 023 |
 | Setup and Curate | A niceflux settings window in Nextflux's Settings style: Feeds (sortable), Setup, Account. Opens itself on first run. | 020, 027, 030 |
 | Post history | Miniflux keeps posts for 180 days (`CLEANUP_ARCHIVE_READ_DAYS=180`). | 013 |
@@ -179,9 +179,10 @@ each with a thumbnail and the start of its text. Read posts faded; no counts.
 ### 4.5 Dismissing in niceflux's lists (029)
 
 - **Right-click (desktop) or long-press (phone)** on a post in Home, a digest or the Stream opens a
-  menu in Nextflux's style: **Dismiss**, **Dismiss this blog's posts (N)** (Faves cards), **Open
-  feed**. Following lines (blogs, not posts) only offer Open feed.
-- **Swipe a post left** on a phone to dismiss it.
+  menu in Nextflux's style: **Dismiss**, **Dismiss this blog's posts (N)** (Faves cards and
+  Following lines), **Open feed**.
+- **Swipe a post left** on a phone to dismiss it. On a Following line that's the post the line
+  shows; the line then moves on to the blog's next unread post (044).
 - **Undo** toast after every dismiss; the write to Miniflux and the `dismiss` event wait until it
   closes.
 
