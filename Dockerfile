@@ -14,8 +14,12 @@ RUN useradd --system --uid 10001 niceflux
 USER niceflux
 
 EXPOSE 8000
-HEALTHCHECK --interval=2m --timeout=5s --start-period=20s \
-  CMD python -c "import urllib.request,sys; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=4)" || exit 1
+# Most of a check is starting Python, so keep the rest small: a bare socket instead of urllib (which
+# imports ssl, email and http.client), no site packages (-S), and a check every 5 minutes. During
+# the start period it checks every 5 seconds, so a new container shows healthy within seconds
+# (Docker 25 and later; older versions ignore --start-interval).
+HEALTHCHECK --interval=5m --timeout=5s --start-period=30s --start-interval=5s \
+  CMD ["python", "-I", "-S", "-c", "import os,socket,sys; s=socket.create_connection(('127.0.0.1', int(os.environ.get('PORT') or 8000)), 4); s.sendall(b'GET /healthz HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n'); sys.exit(0 if s.makefile('rb').readline().split()[1:2] == [b'200'] else 1)"]
 
 ENTRYPOINT ["python", "-m", "niceflux"]
 CMD ["serve"]

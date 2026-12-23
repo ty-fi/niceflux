@@ -1,5 +1,8 @@
 fastapi>=0.115,<1
 uvicorn>=0.30,<1
+# C versions of uvicorn's event loop and HTTP parser; uvicorn uses them when they're installed.
+uvloop>=0.19
+httptools>=0.6
 httpx>=0.27,<1
 psycopg[binary,pool]>=3.2,<4
 tzdata>=2024.1

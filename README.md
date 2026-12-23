@@ -111,3 +111,7 @@ The tests load a stand-in for Miniflux's tables (`tests/miniflux_schema.sql`, ma
 tests on every push. Pushes to `main` and `v*` tags publish a multi-arch image (amd64 and arm64) to
 `ghcr.io/ty-fi/niceflux` (`latest` and version tags). Pushes to `dev` publish the prototype as
 `ghcr.io/ty-fi/niceflux:dev`.
+
+`bench/run.sh` measures niceflux's CPU (idle, its healthcheck, and per request) in a local copy of
+the stack with synthetic data, so a change can be compared with `main` or a published image. See
+`bench/README.md`.
