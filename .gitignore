@@ -7,3 +7,6 @@ __pycache__/
 # Claude-managed session files
 _*.md
 .claude-bash-history.jsonl
+
+# bench/run.sh output
+bench/results/

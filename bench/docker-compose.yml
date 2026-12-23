@@ -1,0 +1,52 @@
+# The bench stack: Postgres, Miniflux, Nextflux and a niceflux image, with synthetic data. Driven by
+# bench/run.sh; see bench/README.md. Ports are on 127.0.0.1 only and differ from deploy/'s.
+name: niceflux-bench
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: miniflux
+      POSTGRES_PASSWORD: bench
+      POSTGRES_DB: miniflux
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "miniflux"]
+      interval: 5m                   # rarely, so the checks don't count in the idle numbers
+      start_period: 1m
+      start_interval: 1s             # but often while starting, so run.sh needn't wait
+
+  miniflux:
+    image: miniflux/miniflux:2.3.6   # the version the schema guard covers
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18080:8080"       # run.sh creates the API key through it
+    environment:
+      DATABASE_URL: postgres://miniflux:bench@db/miniflux?sslmode=disable
+      RUN_MIGRATIONS: "1"
+      CREATE_ADMIN: "1"
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: bench-password
+    healthcheck:
+      test: ["CMD", "/usr/bin/miniflux", "-healthcheck", "auto"]
+      interval: 5m                   # rarely, so the checks don't count in the idle numbers
+      start_period: 1m
+      start_interval: 1s             # but often while starting, so run.sh needn't wait
+
+  nextflux:
+    image: electh/nextflux:latest
+
+  niceflux:                          # started by run.sh once Miniflux has an API key and data
+    image: ${NICEFLUX_IMAGE:?set by run.sh}
+    ports:
+      - "127.0.0.1:13000:8000"
+    environment:
+      DATABASE_URL: postgresql://miniflux:bench@db/miniflux
+      MINIFLUX_URL: http://miniflux:8080
+      MINIFLUX_API_KEY: ${NICEFLUX_MINIFLUX_API_KEY:-}
+      NEXTFLUX_UPSTREAM: http://nextflux:3000
+    # Off while idle CPU is measured, so a check landing in the window doesn't skew it. bench.py
+    # runs the image's own healthcheck separately and adds its cost per minute.
+    healthcheck:
+      disable: true
